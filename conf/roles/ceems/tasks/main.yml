@@ -36,6 +36,14 @@
     state: present
   when: ansible_facts.os_family == 'RedHat'
 
+- name: Install CEEMS exporter Suse package
+  community.general.zypper:
+    name: "{{ ceems_exporter_package_url }}"
+    # Release packages are not signed with a GPG key.
+    disable_gpg_check: true
+    state: present
+  when: ansible_facts.os_family == 'Suse'
+
 - name: Create CEEMS exporter service override directory
   ansible.builtin.file:
     path: "{{ ceems_exporter_service_override_path | dirname }}"

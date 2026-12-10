@@ -23,6 +23,13 @@
         update_cache: true
       when: ansible_facts.os_family == 'RedHat'
 
+    - name: Install fake NVIDIA tools package (Suse)
+      community.general.zypper:
+        name: "{{ nvidia_fake_package }}"
+        state: latest
+        update_cache: true
+      when: ansible_facts.os_family == 'Suse'
+
     - name: Create fake GPUs configuration directory
       ansible.builtin.file:
         path: "{{ nvidia_fake_config_path | dirname }}"
