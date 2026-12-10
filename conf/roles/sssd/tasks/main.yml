@@ -21,6 +21,53 @@
   - sssd_authselect_current.rc == 0
   - sssd_authselect_current.stdout.split() | first | default('') != 'sssd'
 
+# On openSUSE, sssd LDAP provider is shipped in a separate package.
+- name: Install sssd LDAP provider package
+  ansible.builtin.package:
+    name: sssd-ldap
+    state: latest
+  when: ansible_facts.os_family == 'Suse'
+
+# On openSUSE, sss is not enabled in PAM by default. pam-config -q returns
+# the module options when it is enabled, nothing otherwise.
+- name: Check sss is enabled in PAM
+  ansible.builtin.command: pam-config -q --sss
+  register: sssd_pam_config_query
+  changed_when: false
+  failed_when: false
+  when: ansible_facts.os_family == 'Suse'
+
+- name: Enable sss in PAM
+  ansible.builtin.command: pam-config -a --sss
+  when:
+  - ansible_facts.os_family == 'Suse'
+  - sssd_pam_config_query.stdout | trim | length == 0
+
+# On Leap 16, default nsswitch.conf is provided in /usr/etc. Copy it in /etc
+# before modifying it, if it is not already present.
+- name: Ensure nsswitch.conf is present in /etc
+  ansible.builtin.copy:
+    src: /usr/etc/nsswitch.conf
+    dest: /etc/nsswitch.conf
+    remote_src: true
+    force: false
+    owner: root
+    group: root
+    mode: 0644
+  when:
+  - ansible_facts.os_family == 'Suse'
+  - ansible_distribution_major_version | int >= 16
+
+- name: Enable sss in nsswitch for users and groups
+  ansible.builtin.replace:
+    path: /etc/nsswitch.conf
+    regexp: '^({{ item }}:[ \t]+(?:(?!\bsss\b).)*?)[ \t]*$'
+    replace: '\1 sss'
+  loop:
+  - passwd
+  - group
+  when: ansible_facts.os_family == 'Suse'
+
 - name: Deploy sssd service configuration file
   ansible.builtin.template:
     src: sssd.conf.j2
@@ -29,6 +76,12 @@
     group: root
     mode: 0600
   notify: Restart sssd
+
+# On openSUSE, sssd service is disabled by default preset.
+- name: Ensure sssd service is enabled
+  ansible.builtin.service:
+    name: sssd
+    enabled: true
 
 - name: Flush handlers to make sssd service available
   meta: flush_handlers
