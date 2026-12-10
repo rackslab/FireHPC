@@ -17,11 +17,17 @@
     state: latest
   register: ldap_packages_installation
 
+# On distributions where slapd cannot start before the directory is
+# bootstrapped, the OS specific post-installation tasks start the service on
+# first installation.
 - name: Ensure LDAP service is started and enabled
   ansible.builtin.service:
     name: slapd
     state: started
     enabled: yes
+  when: >-
+    ldap_start_before_bootstrap
+    or ldap_server_package in ansible_facts.packages
 
 - name: Include OS specific post-installation tasks
   ansible.builtin.include_tasks: "os/{{ ansible_facts.os_family | lower }}.yml"

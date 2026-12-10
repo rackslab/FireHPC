@@ -1,4 +1,4 @@
-{% if ansible_facts.os_family == 'RedHat' %}
+{% if ansible_facts.os_family in ['RedHat', 'Suse'] %}
 {% set org = ldap_base.split('dc=')[-1] %}
 dn: {{ ldap_base }}
 objectClass: top

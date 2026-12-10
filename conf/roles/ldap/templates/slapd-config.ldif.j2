@@ -1,0 +1,48 @@
+# {{ ansible_managed }}
+dn: cn=config
+objectClass: olcGlobal
+cn: config
+olcArgsFile: /run/slapd/slapd.args
+olcPidFile: /run/slapd/slapd.pid
+
+dn: cn=module{0},cn=config
+objectClass: olcModuleList
+cn: module{0}
+olcModulePath: {{ ldap_module_path }}
+olcModuleLoad: back_mdb.so
+
+dn: cn=schema,cn=config
+objectClass: olcSchemaConfig
+cn: schema
+
+include: file:///etc/openldap/schema/core.ldif
+
+include: file:///etc/openldap/schema/cosine.ldif
+
+include: file:///etc/openldap/schema/nis.ldif
+
+include: file:///etc/openldap/schema/inetorgperson.ldif
+
+dn: olcDatabase={-1}frontend,cn=config
+objectClass: olcDatabaseConfig
+objectClass: olcFrontendConfig
+olcDatabase: {-1}frontend
+
+dn: olcDatabase={0}config,cn=config
+objectClass: olcDatabaseConfig
+olcDatabase: {0}config
+olcAccess: {0}to * by dn.exact=gidNumber=0+uidNumber=0,cn=peercred,cn=external,cn=auth manage by * none
+
+dn: {{ ldap_database_dn }}
+objectClass: olcDatabaseConfig
+objectClass: olcMdbConfig
+olcDatabase: {1}mdb
+olcDbDirectory: /var/lib/ldap
+olcDbMaxSize: 1073741824
+olcSuffix: {{ ldap_base }}
+olcRootDN: {{ ldap_admin_dn }}
+olcRootPW: {{ ldap_admin_password_hash }}
+olcDbIndex: objectClass eq
+olcDbIndex: uid,uidNumber,gidNumber,memberUid eq
+olcAccess: {0}to attrs=userPassword,shadowLastChange by dn="{{ ldap_admin_dn }}" write by anonymous auth by self write by * none
+olcAccess: {1}to * by dn="{{ ldap_admin_dn }}" write by * read
