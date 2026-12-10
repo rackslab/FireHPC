@@ -8,6 +8,19 @@
     name: "{{ redis_packages }}"
     state: latest
 
+# On openSUSE, the instance configuration file must be created from the
+# example shipped in the package.
+- name: Create instance configuration file from example
+  ansible.builtin.copy:
+    src: "{{ redis_conf_example }}"
+    dest: "{{ redis_conf_file }}"
+    remote_src: true
+    force: false
+    owner: root
+    group: "{{ redis_flavor }}"
+    mode: 0640
+  when: redis_conf_example is defined
+
 - name: Comment restricted bind line
   ansible.builtin.lineinfile:
     path: "{{ redis_conf_file }}"

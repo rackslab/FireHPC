@@ -1,0 +1,10 @@
+---
+# openSUSE packages provide instantiated services with configuration files
+# named after the instance, created from the shipped example. Leap 16 provides
+# Valkey, a compatible fork of Redis.
+redis_flavor: "{{ (ansible_distribution_major_version | int >= 16) | ternary('valkey', 'redis') }}"
+redis_packages:
+- "{{ redis_flavor }}"
+redis_conf_example: "/etc/{{ redis_flavor }}/default.conf.example"
+redis_conf_file: "/etc/{{ redis_flavor }}/default.conf"
+redis_service: "{{ redis_flavor }}@default"

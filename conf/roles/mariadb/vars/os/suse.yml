@@ -1,0 +1,5 @@
+---
+mariadb_packages:
+  - mariadb
+  - python3-PyMySQL  # requirement for ansible community.mysql modules
+mariadb_socket: /run/mysql/mysql.sock
