@@ -208,9 +208,16 @@ $ firehpc ssh <user>@login.hpc
 
 Then run MPI job in Slurm job:
 
+> [!NOTE]
+> On some OS, OpenMPI commands are not in default `PATH`. Add their directory
+> in `PATH` before compiling:
+>
+> - `rocky8`: `/usr/lib64/openmpi/bin`
+> - `opensuse15`: `/usr/lib64/mpi/gcc/openmpi4/bin`
+> - `opensuse16`: `/usr/lib64/mpi/gcc/openmpi5/bin`
+
 ```
 [<user>@login ~]$ curl --silent https://raw.githubusercontent.com/mpitutorial/mpitutorial/gh-pages/tutorials/mpi-hello-world/code/mpi_hello_world.c -o helloworld.c
-[<user>@login ~]$ export PATH=$PATH:/usr/lib64/openmpi/bin  # required on rocky8, not on debian11
 [<user>@login ~]$ mpicc -o helloworld helloworld.c
 [<user>@login ~]$ salloc -N 2
 salloc: Granted job allocation 2
