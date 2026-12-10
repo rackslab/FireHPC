@@ -1,0 +1,19 @@
+---
+common_packages:
+  - neovim
+  - file
+  - htop
+  - rsync
+  - man
+  - less
+  - bash-completion
+  - socat
+  - openssh-clients
+  - glibc-locale
+  - hostname
+  # Required by ansible package_facts module with rpm manager.
+  - python3-rpm
+# update-ca-certificates reads trust anchors in this directory and generates
+# certificates bundles in /var/lib/ca-certificates.
+common_ca_system_dir: /etc/pki/trust/anchors
+common_ca_update_cmd: update-ca-certificates

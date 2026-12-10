@@ -9,6 +9,9 @@ common_cluster: foo  # dummy
 #   900 to prefer a derivative over distribution repositories).
 # - RedHat: dnf repository priority, default 99, a lower value is preferred
 #   (eg. 50 to prefer a derivative over distribution and EPEL repositories).
+# - Suse: zypper repository priority, default 99, a lower value is preferred.
+# On openSUSE, hpck.it has no main derivative, it is ignored. Set
+# common_hpckit_derivatives to an available Slurm derivative (eg. slurm25.11).
 common_hpckit_derivatives:
 - main
 - slurm23.02

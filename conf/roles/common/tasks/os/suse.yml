@@ -1,0 +1,7 @@
+---
+# Ensure repositories metadata is updated
+- name: Refresh zypper repositories metadata
+  community.general.zypper_repository:
+    repo: "*"
+    runrefresh: true
+  changed_when: false

@@ -1,0 +1,10 @@
+---
+# Define locale after common packages installation, glibc-locale package
+# provides en_US.UTF-8 locale.
+- name: Define system locale
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/localectl
+      - set-locale
+      - LANG=en_US.UTF-8
+    creates: /etc/locale.conf
