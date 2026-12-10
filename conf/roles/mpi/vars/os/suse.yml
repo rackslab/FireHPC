@@ -1,0 +1,6 @@
+---
+mpi_packages:
+  - "{{ (ansible_distribution_major_version | int >= 16) | ternary('openmpi5', 'openmpi4') }}"
+  - "{{ (ansible_distribution_major_version | int >= 16) | ternary('openmpi5-devel', 'openmpi4-devel') }}"
+  - gcc
+  - make
