@@ -3,6 +3,14 @@
   ansible.builtin.include_vars:
     file: "os/{{ ansible_facts.os_family | lower }}.yml"
 
+# openSUSE Leap 16 does not provide uWSGI Python 3 plugin required to run
+# Slurm-web components.
+- name: Check uWSGI Python 3 plugin is available
+  ansible.builtin.assert:
+    that:
+    - not (ansible_facts.os_family == 'Suse' and ansible_distribution_major_version | int >= 16)
+    fail_msg: "Slurm-web is not supported on openSUSE Leap 16 (no uWSGI Python 3 plugin)."
+
 - name: Ensure Slurm-web packages are installed
   ansible.builtin.package:
     name: "{{ slurmweb_packages }}"
