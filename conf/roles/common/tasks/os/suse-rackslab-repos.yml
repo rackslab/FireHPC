@@ -1,0 +1,78 @@
+---
+# Repositories URLs are built with the distribution major version, zypper
+# $releasever variable contains the minor version (eg. 15.6).
+#
+# Rackslab repositories metadata (repomd.xml) are not signed, only packages
+# are. Zypper requires signed metadata by default, so the repositories are
+# defined with metadata signature check disabled and packages signature check
+# enabled. The community.general.zypper_repository module cannot set these
+# options, the repositories files are generated with a template.
+
+- name: Import Rackslab repositories GPG keys
+  ansible.builtin.rpm_key:
+    key: "{{ item.key }}"
+    state: present
+  when: item.enabled
+  loop:
+    - key: https://hpck.it/keyring.asc
+      enabled: true
+    - key: https://pkgs.rackslab.io/keyring.asc
+      enabled: "{{ common_with_pkgs_repos }}"
+    - key: https://build.rackslab.io/devs/keyring.asc
+      enabled: "{{ common_with_devs_repos }}"
+
+# Add hpck.it RPM packages repositories. Unlike other distributions, there is
+# no main derivative for openSUSE, only Slurm versions derivatives.
+- name: Add HPCk.it rpm packages repository
+  ansible.builtin.template:
+    src: zypper-repo.j2
+    dest: "/etc/zypp/repos.d/hpck.it-{{ item }}.repo"
+    mode: "0644"
+  vars:
+    repo:
+      alias: "hpck.it-{{ item }}"
+      name: "HPCk.it {{ item }} derivative repository"
+      baseurl: "https://hpck.it/rpm/opensuse{{ ansible_distribution_major_version }}/{{ item }}/$basearch/"
+      priority: "{{ common_hpckit_priorities[item] | default(99) }}"
+      gpgkey: https://hpck.it/keyring.asc
+  loop: "{{ common_hpckit_derivatives | reject('equalto', 'main') | list }}"
+
+# Add Rackslab pkgs RPM packages repositories
+- name: Add Rackslab pkgs rpm packages repository
+  ansible.builtin.template:
+    src: zypper-repo.j2
+    dest: "/etc/zypp/repos.d/Rackslab-pkgs-{{ item }}.repo"
+    mode: "0644"
+  vars:
+    repo:
+      alias: "Rackslab-pkgs-{{ item }}"
+      name: "Rackslab pkgs {{ item }} repository"
+      baseurl: "https://pkgs.rackslab.io/rpm/suse{{ ansible_distribution_major_version }}/{{ item }}/$basearch/"
+      priority: "{{ common_pkgs_priorities[item] | default(99) }}"
+      gpgkey: https://pkgs.rackslab.io/keyring.asc
+  when: common_with_pkgs_repos
+  loop: "{{ common_pkgs_derivatives }}"
+
+# Add Rackslab development RPM packages repositories
+- name: Add Rackslab development rpm packages repository
+  ansible.builtin.template:
+    src: zypper-repo.j2
+    dest: "/etc/zypp/repos.d/Rackslab-devs-{{ item }}.repo"
+    mode: "0644"
+  vars:
+    repo:
+      alias: "Rackslab-devs-{{ item }}"
+      name: "Rackslab development {{ item }} repository"
+      baseurl: "https://build.rackslab.io/devs/rpm/suse{{ ansible_distribution_major_version }}/{{ item }}/$basearch/"
+      priority: "{{ common_devs_priorities[item] | default(99) }}"
+      gpgkey: https://build.rackslab.io/devs/keyring.asc
+  when: common_with_devs_repos
+  loop: "{{ common_devs_derivatives }}"
+
+# Refresh repositories metadata and import their GPG keys.
+- name: Refresh zypper repositories metadata
+  community.general.zypper_repository:
+    repo: "*"
+    runrefresh: true
+    auto_import_keys: true
+  changed_when: false
