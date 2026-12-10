@@ -1,0 +1,81 @@
+---
+# openSUSE slapd starts with static slapd.conf configuration file by default.
+# FireHPC configures the directory with cn=config backend, as on other
+# distributions. The configuration directory is initialized with slapadd from
+# a generated LDIF which loads the schemas, defines the config database with
+# root management through ldapi and the mdb database of the cluster. The
+# service is not started before this bootstrap (see
+# ldap_start_before_bootstrap).
+- name: Suse specific post-installation tasks
+  block:
+  - name: Generate LDAP administration password hash
+    ansible.builtin.command:
+      cmd: "/usr/sbin/slappasswd -s {{ ldap_admin_password }}"
+    register: ldap_admin_password_hash_cmd
+    no_log: true
+
+  - name: Generate slapd configuration LDIF
+    ansible.builtin.template:
+      src: slapd-config.ldif.j2
+      dest: "{{ ldap_suse_config_ldif_path }}"
+      owner: root
+      group: root
+      mode: '0600'
+    vars:
+      ldap_admin_password_hash: "{{ ldap_admin_password_hash_cmd.stdout }}"
+
+  - name: Initialize slapd configuration directory
+    ansible.builtin.command:
+      cmd: "/usr/sbin/slapadd -n 0 -F {{ ldap_suse_config_dir }} -l {{ ldap_suse_config_ldif_path }}"
+      creates: "{{ ldap_suse_config_dir }}/cn=config.ldif"
+
+  - name: Remove slapd configuration LDIF
+    ansible.builtin.file:
+      path: "{{ ldap_suse_config_ldif_path }}"
+      state: absent
+
+  - name: Set ownership of slapd configuration directory
+    ansible.builtin.file:
+      path: "{{ ldap_suse_config_dir }}"
+      owner: "{{ ldap_system_user }}"
+      group: "{{ ldap_system_group }}"
+      recurse: true
+
+  - name: Select slapd cn=config backend
+    ansible.builtin.lineinfile:
+      path: /etc/sysconfig/openldap
+      regexp: '^OPENLDAP_CONFIG_BACKEND='
+      line: OPENLDAP_CONFIG_BACKEND="ldap"
+
+  - name: Ensure LDAP server listens on ldapi socket
+    ansible.builtin.lineinfile:
+      path: /etc/sysconfig/openldap
+      regexp: '^OPENLDAP_START_LDAPI='
+      line: OPENLDAP_START_LDAPI="yes"
+
+  - name: Start slapd service with cn=config backend
+    ansible.builtin.service:
+      name: slapd
+      state: started
+      enabled: yes
+
+  when:
+  # Run this block of tasks in post-install phase only if ldap server package
+  # was not installed initially. These tasks must only run once to bootstrap
+  # LDAP directory after it initial installation. Errors would be generated if
+  # these tasks are run a second time on installed LDAP directory.
+  - ldap_phase == 'post_install'
+  - ldap_server_package not in ansible_facts.packages
+
+- name: Suse specific post-installation tasks
+  block:
+  # The service is restarted by handler at the end of the role, after TLS
+  # certificate and key are configured.
+  - name: Ensure LDAP server listens for ldaps protocol
+    ansible.builtin.lineinfile:
+      path: /etc/sysconfig/openldap
+      regexp: '^OPENLDAP_START_LDAPS='
+      line: OPENLDAP_START_LDAPS="yes"
+    notify: Restart slapd
+  when:
+  - ldap_phase == 'post_install'

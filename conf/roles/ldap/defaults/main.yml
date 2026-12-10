@@ -36,3 +36,6 @@ ldap_tls_key_file: "{{ ldap_tls_dir }}/key.pem"
 # Set before the first directory bootstrap. memberOf is not backfilled on a
 # directory that has already been loaded.
 ldap_with_memberof: false
+# Start slapd with its packaged configuration before the OS specific
+# post-installation tasks bootstrap the directory.
+ldap_start_before_bootstrap: true

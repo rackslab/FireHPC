@@ -1,0 +1,19 @@
+---
+# Leap 16 provides OpenLDAP 2.6 in openldap2_6 packages.
+ldap_server_package: "{{ (ansible_distribution_major_version | int >= 16) | ternary('openldap2_6', 'openldap2') }}"
+ldap_extra_packages:
+- "{{ (ansible_distribution_major_version | int >= 16) | ternary('openldap2_6-client', 'openldap2-client') }}"
+- python3-ldap
+ldap_system_user: ldap
+ldap_system_group: ldap
+ldap_admin_dn: "cn=Manager,{{ ldap_base }}"
+ldap_module_path: /usr/lib64/openldap
+ldap_memberof_module: memberof.so
+ldap_refint_module: refint.so
+ldap_database_dn: "olcDatabase={1}mdb,cn=config"
+ldap_suse_config_dir: /etc/openldap/slapd.d
+ldap_suse_config_ldif_path: /tmp/slapd-config.ldif
+# Leap 15 packaged slapd.conf declares an mdb database without loading the
+# back_mdb module, slapd fails to start with it. The service is started after
+# cn=config bootstrap.
+ldap_start_before_bootstrap: false
