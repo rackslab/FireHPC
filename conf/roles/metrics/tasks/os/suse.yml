@@ -1,0 +1,13 @@
+---
+- name: Add metrics zypper repository
+  community.general.zypper_repository:
+    name: grafana
+    description: Grafana Repository for metrics stack
+    repo: "{{ metrics_repository_url }}"
+    auto_import_keys: true
+    state: present
+
+- name: Import metrics repository GPG key
+  ansible.builtin.rpm_key:
+    key: "{{ metrics_signing_key_url }}"
+    state: present
