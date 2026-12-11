@@ -12,3 +12,5 @@ common_packages:
   - socat
 common_ca_system_dir: /usr/local/share/ca-certificates
 common_ca_update_cmd: update-ca-certificates
+# Rackslab repositories suite: codename on Debian, ubuntuXX.YY on Ubuntu.
+common_deb_suite: "{{ (ansible_facts.distribution == 'Ubuntu') | ternary('ubuntu' ~ ansible_facts.distribution_version, ansible_facts.distribution_release) }}"

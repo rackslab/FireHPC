@@ -10,7 +10,7 @@
 
     - name: Add HPCk.it repository into sources list
       ansible.builtin.apt_repository:
-        repo: "deb [signed-by=/usr/share/keyrings/hpckit.asc arch=amd64] https://hpck.it/deb {{ ansible_distribution_release }} {{ common_hpckit_derivatives|join(' ') }}"
+        repo: "deb [signed-by=/usr/share/keyrings/hpckit.asc arch=amd64] https://hpck.it/deb {{ common_deb_suite }} {{ common_hpckit_derivatives|join(' ') }}"
         state: present
         filename: hpckit
 
@@ -35,7 +35,7 @@
 
     - name: Add Rackslab pkgs repository into sources list
       ansible.builtin.apt_repository:
-        repo: "deb [signed-by=/usr/share/keyrings/pkgs.asc arch=amd64] https://pkgs.rackslab.io/deb {{ ansible_distribution_release }} {{ common_pkgs_derivatives|join(' ') }}"
+        repo: "deb [signed-by=/usr/share/keyrings/pkgs.asc arch=amd64] https://pkgs.rackslab.io/deb {{ common_deb_suite }} {{ common_pkgs_derivatives|join(' ') }}"
         state: present
         filename: pkgs
 
@@ -62,7 +62,7 @@
 
     - name: Add Rackslab development repository into sources list
       ansible.builtin.apt_repository:
-        repo: "deb [signed-by=/usr/share/keyrings/devs.asc arch=amd64] https://build.rackslab.io/devs/deb {{ ansible_distribution_release }} {{ common_devs_derivatives|join(' ') }}"
+        repo: "deb [signed-by=/usr/share/keyrings/devs.asc arch=amd64] https://build.rackslab.io/devs/deb {{ common_deb_suite }} {{ common_devs_derivatives|join(' ') }}"
         state: present
         filename: devs
 
