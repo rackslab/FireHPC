@@ -168,6 +168,11 @@ $ cp /usr/share/doc/firehpc/examples/db/racksdb.yml racksdb.yml
 ```
 
 This file can optionally be modified to add nodes or change hostnames.
+Every node tag defines an Ansible inventory group. Nodes tagged `admin`,
+`login` and `compute` form the Slurm cluster. Nodes with other tags, for
+example `service`, only get base configuration (network, SSH, LDAP users
+through SSSD), without Slurm. Custom Ansible variables can target these
+groups.
 
 With your regular user, run FireHPC with a cluster name and an OS in arguments.
 For example:

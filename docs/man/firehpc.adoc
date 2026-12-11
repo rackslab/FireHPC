@@ -158,7 +158,9 @@ This command accepts the following options:
   contains cluster description. The database is expected to contain an
   infrastructure whose name is the emulated cluster name with one node that is
   assigned the _admin_ tag, at least one node that is assigned the _login_ tag
-  and at least one node that is assigned the _compute_ tag. Default:
+  and at least one node that is assigned the _compute_ tag. Every node tag
+  defines an Ansible inventory group. Nodes outside _admin_, _login_ and
+  _compute_ groups only get base configuration, without Slurm. Default:
   [.path]#`/var/lib/racksdb`#.
 
 [.cli-opt]#*--schema*=#[.cli-optval]##_SCHEMA_##:: Path to RacksDB database
@@ -331,7 +333,9 @@ This command accepts the following options:
   contains cluster description. The database is expected to contain an
   infrastructure whose name is the emulated cluster name with one node that is
   assigned the _admin_ tag, at least one node that is assigned the _login_ tag
-  and at least one node that is assigned the _compute_ tag.
+  and at least one node that is assigned the _compute_ tag. Every node tag
+  defines an Ansible inventory group. Nodes outside _admin_, _login_ and
+  _compute_ groups only get base configuration, without Slurm.
 
 [.cli-opt]#*--schema*=#[.cli-optval]##_SCHEMA_##:: New path to RacksDB database
   schema. This option should not be required for normal users.
