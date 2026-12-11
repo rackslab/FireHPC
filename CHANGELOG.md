@@ -76,6 +76,8 @@ and this project adheres to
   ordered by compatibility, and OS in `os` mapping.
 - conf: Do not deploy Slurm, RacksDB and ClusterShell on nodes outside admin,
   login and compute groups.
+- conf: Enable Slurm JWT authentication by default, slurmrestd local
+  authentication fails on Slurm 25.05 and later.
 - conf: Confine Slurm jobs in cgroups outside emulator mode, with
   `TaskPlugin=task/cgroup,task/affinity` in `slurm.conf` and `ConstrainCores`
   and `ConstrainRAMSpace` in `cgroup.conf`. Jobs cgroups get their allocated

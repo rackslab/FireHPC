@@ -4,7 +4,7 @@ fhpc_local_ca_dir: "{{ fhpc_cluster_state_dir }}/ca"
 fhpc_admin_server: "{{ groups['admin'][0] }}"
 fhpc_ldap_base: "dc=cluster,dc={{ fhpc_cluster }}"
 fhpc_primary_group: "{{ fhpc_groups[0].name }}"
-fhpc_slurm_with_jwt: false
+fhpc_slurm_with_jwt: true
 fhpc_slurmrestd_with_unix_socket: true
 fhpc_slurmrestd_socket: /run/slurmrestd/slurmrestd.socket
 fhpc_slurmrestd_port: 6820
