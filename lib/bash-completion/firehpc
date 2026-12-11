@@ -19,7 +19,7 @@ __firehpc_clusters_list() {
 }
 
 __firehpc_os_list() {
-    grep https /usr/share/firehpc/images.yml | cut -d: -f1
+    firehpc images 2>/dev/null | awk -F' *:' '{print $1}'
 }
 
 _firehpc_global() {
