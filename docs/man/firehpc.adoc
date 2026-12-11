@@ -75,8 +75,8 @@ Commands are listed in lexicographical order.
 
 [.cli-opt]#*bootstrap*#::
 
-  Create deployment environments with versions of Ansible required to deploy all
-  supported OS.
+  Create deployment environments with versions of Ansible declared in OS
+  database [.path]#`/usr/share/firehpc/os/db.yml`#.
 
 [.cli-opt]#*clean*#::
 
@@ -173,6 +173,16 @@ This command accepts the following options:
 [.cli-opt]#*--os*=#[.cli-optval]##_OS_##::
   Name of the operating system of downloaded the container image. See
   `firehpc images` for available values. This option is required.
+
+[.cli-opt]#*--os-per-tag*=#[.cli-optval]##_TAG_=_OS_##::
+  Operating system of nodes that are assigned the _TAG_ tag in RacksDB, nodes
+  without mapped tag get the OS of [.cli-opt]#*--os*#. This option can be
+  repeated for multiple tags. A node with tags mapped to different OS is an
+  error. In Slurm emulator mode, the _compute_ container gets the OS of the
+  _compute_ tag. FireHPC configures all nodes with one deployment environment,
+  the first environment required by the OS of the cluster in the
+  _environments_ list of OS database [.path]#`/usr/share/firehpc/os/db.yml`#.
+  This environment is saved in cluster settings.
 
 [.cli-opt]#*--update-os-image*#::
   Force download of OS image before deployment, even when already present in
@@ -299,7 +309,8 @@ This command accepts the following options:
 [.cli-opt]#*status*#::
 
   Report the status of an emulated cluster. It gives the list of running
-  containers and the randomly generated user accounts for the cluster.
+  containers with their OS and the randomly generated user accounts for the
+  cluster.
 +
 --
 This command accepts the following options:
