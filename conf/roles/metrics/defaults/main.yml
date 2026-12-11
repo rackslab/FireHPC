@@ -1,6 +1,6 @@
 ---
 metrics_enabled: false
-metrics_signing_key_path: /usr/share/keyrings/grafana.key
+metrics_signing_key_path: /usr/share/keyrings/grafana.asc
 metrics_repository_name: grafana
 metrics_repository_url: "{{ undef(hint='metrics repository URL must be defined') }}"
 metrics_repository_release: stable

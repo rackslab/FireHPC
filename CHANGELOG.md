@@ -189,6 +189,8 @@ and this project adheres to
     changed with `slurmweb_session_key`.
   - Deploy fake GPUs before installing slurmd on compute nodes, to avoid GPU
     nodes drained for lower GRES count.
+  - Name Grafana APT signing key with `.asc` extension, required by APT for
+    ASCII-armored keys.
 - lib: List OS in bash-completion with `firehpc images`, as `images.yml` file
   was renamed to `os/db.yml`.
 
