@@ -25,9 +25,8 @@ import dataclasses
 import typing as t
 import logging
 
-import yaml
-
 from .runner import run
+from .os import OSDatabase
 
 if t.TYPE_CHECKING:
     from .settings import RuntimeSettings
@@ -37,16 +36,8 @@ logger = logging.getLogger(__name__)
 
 
 def bootstrap(user_state: UserState, runtime_settings: RuntimeSettings) -> None:
-    """Bootstrap deployment environments required for all OS in databases."""
-    logger.debug("Loading OS database file %s", runtime_settings.os.db)
-    with open(runtime_settings.os.db) as fh:
-        db = yaml.safe_load(fh)
-
-    # Retrieve the list of environments
-    environments = set()
-    for os, value in db.items():
-        if value["environment"] not in environments:
-            environments.add(value["environment"])
+    """Bootstrap deployment environments declared in OS database."""
+    environments = OSDatabase(runtime_settings).environments
 
     if not environments:
         logger.warning("No environment to create")

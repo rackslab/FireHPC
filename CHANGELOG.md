@@ -69,6 +69,8 @@ and this project adheres to
 - docs: Mention `clean --all` option and kept secrets in manpage.
 
 ### Changed
+- core: OS database declares deployment environments in `environments` list,
+  ordered by compatibility, and OS in `os` mapping.
 - conf: Do not deploy Slurm, RacksDB and ClusterShell on nodes outside admin,
   login and compute groups.
 - conf: Confine Slurm jobs in cgroups outside emulator mode, with

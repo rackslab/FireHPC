@@ -1,28 +1,36 @@
 ---
-debian11:
-  url: https://hpck.it/osi/firehpc/main/node-debian11_1.raw.xz
-  environment: ansible-latest
-debian12:
-  url: https://hpck.it/osi/firehpc/main/node-debian12_1.raw.xz
-  environment: ansible-latest
-debian13:
-  url: https://hpck.it/osi/firehpc/main/node-debian13_1.raw.xz
-  environment: ansible-latest
-debian14:
-  url: https://hpck.it/osi/firehpc/main/node-debian14_1.raw.xz
-  environment: ansible-latest
-rocky8:
-  url: https://hpck.it/osi/firehpc/main/node-rocky8_1.raw.xz
-  environment: ansible-2.16
-rocky9:
-  url: https://hpck.it/osi/firehpc/main/node-rocky9_1.raw.xz
-  environment: ansible-latest
-rocky10:
-  url: https://hpck.it/osi/firehpc/main/node-rocky10_1.raw.xz
-  environment: ansible-latest
-opensuse15:
-  url: https://hpck.it/osi/firehpc/main/node-opensuse15_1.raw.xz
-  environment: ansible-2.16
-opensuse16:
-  url: https://hpck.it/osi/firehpc/main/node-opensuse16_1.raw.xz
-  environment: ansible-latest
+# Deployment environments, ordered by compatibility with target OS. When the OS of
+# a cluster require different environments, the first one in this list is
+# selected: older ansible-core still manages recent targets while latest
+# ansible-core drops support of Python versions of older targets.
+environments:
+- ansible-2.16
+- ansible-latest
+os:
+  debian11:
+    url: https://hpck.it/osi/firehpc/main/node-debian11_1.raw.xz
+    environment: ansible-latest
+  debian12:
+    url: https://hpck.it/osi/firehpc/main/node-debian12_1.raw.xz
+    environment: ansible-latest
+  debian13:
+    url: https://hpck.it/osi/firehpc/main/node-debian13_1.raw.xz
+    environment: ansible-latest
+  debian14:
+    url: https://hpck.it/osi/firehpc/main/node-debian14_1.raw.xz
+    environment: ansible-latest
+  rocky8:
+    url: https://hpck.it/osi/firehpc/main/node-rocky8_1.raw.xz
+    environment: ansible-2.16
+  rocky9:
+    url: https://hpck.it/osi/firehpc/main/node-rocky9_1.raw.xz
+    environment: ansible-latest
+  rocky10:
+    url: https://hpck.it/osi/firehpc/main/node-rocky10_1.raw.xz
+    environment: ansible-latest
+  opensuse15:
+    url: https://hpck.it/osi/firehpc/main/node-opensuse15_1.raw.xz
+    environment: ansible-2.16
+  opensuse16:
+    url: https://hpck.it/osi/firehpc/main/node-opensuse16_1.raw.xz
+    environment: ansible-latest
