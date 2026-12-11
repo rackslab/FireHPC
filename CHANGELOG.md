@@ -187,6 +187,8 @@ and this project adheres to
     when `slurm-web-gen-session-key` is available. Without this key, the
     gateway fails to load and the UI and API return HTTP 500. The path can be
     changed with `slurmweb_session_key`.
+  - Deploy fake GPUs before installing slurmd on compute nodes, to avoid GPU
+    nodes drained for lower GRES count.
 - lib: List OS in bash-completion with `firehpc images`, as `images.yml` file
   was renamed to `os/db.yml`.
 
