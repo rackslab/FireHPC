@@ -1,25 +1,10 @@
 all:
   children:
-    admin:
+{% for group, names in groups.items() %}
+    {{ group }}:
       hosts:
-{% for node in infrastructure.nodes.filter(tags=["admin"]) %}
-        {{ node.name }}.{{ cluster }}:
-          ansible_host: {{ node.name }}.{{ cluster }}.{{ namespace }}
+{% for name in names %}
+        {{ name }}.{{ cluster }}:
+          ansible_host: {{ name }}.{{ cluster }}.{{ namespace }}
 {% endfor %}
-    login:
-      hosts:
-{% for node in infrastructure.nodes.filter(tags=["login"]) %}
-        {{ node.name }}.{{ cluster }}:
-          ansible_host: {{ node.name }}.{{ cluster }}.{{ namespace }}
 {% endfor %}
-    compute:
-      hosts:
-{% if emulator_mode %}
-        compute.{{ cluster }}:
-          ansible_host: compute.{{ cluster }}.{{ namespace }}
-{% else %}
-{% for node in infrastructure.nodes.filter(tags=["compute"]) %}
-        {{ node.name }}.{{ cluster }}:
-          ansible_host: {{ node.name }}.{{ cluster }}.{{ namespace }}
-{% endfor %}
-{% endif %}

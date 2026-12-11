@@ -30,6 +30,11 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+# Inventory groups with Slurm roles, always defined
+CORE_GROUPS = ("admin", "login", "compute")
+# Groups names reserved by Ansible
+RESERVED_GROUPS = ("all", "ungrouped")
+
 
 def clusters_list(state: Path):
     """Return list of cluster names present in state directory."""
@@ -103,22 +108,46 @@ class EmulatedCluster:
         self.namespace
 
     @staticmethod
-    def _emulator_container_names(infrastructure):
-        """Return every admin and login node name, plus the compute container.
+    def _container_names(infrastructure, emulator_mode: bool) -> list[str]:
+        """Return the names of the containers of the cluster.
 
-        The compute container is always named "compute". Compute nodes declared
-        in RacksDB are virtual slurmd instances on that container.
+        Every node declared in RacksDB has its container, except in emulator
+        mode where compute nodes are virtual slurmd instances on a single
+        container always named "compute".
         """
-        names = []
-        seen = set()
-        for tag in ("admin", "login"):
-            for node in infrastructure.nodes.filter(tags=[tag]):
-                if node.name not in seen:
-                    names.append(node.name)
-                    seen.add(node.name)
-        if "compute" not in seen:
+        if not emulator_mode:
+            return [node.name for node in infrastructure.nodes]
+        names = [
+            node.name for node in infrastructure.nodes if "compute" not in node.tags
+        ]
+        if "compute" not in names:
             names.append("compute")
         return names
+
+    @staticmethod
+    def _inventory_groups(infrastructure, emulator_mode: bool) -> dict[str, list]:
+        """Return the Ansible inventory groups with their nodes names.
+
+        Every RacksDB node tag defines a group. The core groups admin, login and
+        compute are always defined, possibly empty. In emulator mode, compute
+        nodes are virtual and the compute group only contains the compute
+        container.
+        """
+        groups = {group: [] for group in CORE_GROUPS}
+        for node in infrastructure.nodes:
+            if emulator_mode and "compute" in node.tags:
+                continue
+            for tag in node.tags:
+                if tag in RESERVED_GROUPS:
+                    raise FireHPCRuntimeError(
+                        f"Node {node.name} tag {tag} is reserved by Ansible"
+                    )
+                members = groups.setdefault(tag, [])
+                if node.name not in members:
+                    members.append(node.name)
+        if emulator_mode:
+            groups["compute"] = ["compute"]
+        return groups
 
     @property
     def users_directory(self) -> UsersDirectory:
@@ -141,6 +170,10 @@ class EmulatedCluster:
         db: RacksDB,
     ) -> None:
         infrastructure = db.infrastructures[self.name]
+
+        # Check nodes tags define valid inventory groups before creating
+        # containers.
+        self._inventory_groups(infrastructure, self.cluster_settings.slurm_emulator)
 
         provider = self.provider
 
@@ -165,12 +198,11 @@ class EmulatedCluster:
                 provider.remove_image(name=base_image_name)
                 provider.import_image(url=url, name=base_image_name)
 
-        # Emulator mode starts every admin and login node, and a container named
-        # compute. RacksDB compute names stay virtual slurmd instances.
-        if self.cluster_settings.slurm_emulator:
-            names = self._emulator_container_names(infrastructure)
-        else:
-            names = [node.name for node in infrastructure.nodes]
+        # Emulator mode starts every node except compute nodes, and a container
+        # named compute. RacksDB compute names stay virtual slurmd instances.
+        names = self._container_names(
+            infrastructure, self.cluster_settings.slurm_emulator
+        )
 
         for name in names:
             logger.info("Cloning base image for %s.%s", name, self.name)
@@ -233,8 +265,9 @@ class EmulatedCluster:
                         state=self.state.path,
                         cluster=self.name,
                         namespace=namespace,
-                        infrastructure=infrastructure,
-                        emulator_mode=self.cluster_settings.slurm_emulator,
+                        groups=self._inventory_groups(
+                            infrastructure, self.cluster_settings.slurm_emulator
+                        ),
                         proxy_command=self.host.ssh_proxy_command(),
                     )
                 )

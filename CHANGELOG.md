@@ -40,6 +40,8 @@ and this project adheres to
   - Scrape CEEMS and DCGM exporters with Prometheus when CEEMS is enabled,
     and load CEEMS recording rules for NVIDIA GPUs.
   - Support Slurm account coordinators with `slurm_coordinators` variable.
+  - Define an Ansible inventory group for every RacksDB node tag. Nodes outside
+    admin, login and compute groups only get common, SSH and SSSD roles (#71).
 - utils: Add `firehpc-nvidia-fake` package with `firehpc-nvidia-smi` and
   `firehpc-dcgm-exporter` programs, to emulate NVIDIA GPUs on cluster nodes.
   DCGM metrics follow the Slurm jobs allocated to the GPUs.
@@ -88,7 +90,7 @@ and this project adheres to
 - core: Remove the per-container task limit. `TasksMax=16384` is exhausted by
   the emulator compute container, where each virtual node runs its own slurmd,
   and `pthread_create` then fails.
-- core: In Slurm emulator mode, start every admin and login node and a
+- core: In Slurm emulator mode, start every node except compute nodes and a
   container named `compute`. Compute nodes from the database are virtual slurmd
   instances on that container.
 - conf: Run one slurmd per virtual compute node with the `slurm-emulator`
