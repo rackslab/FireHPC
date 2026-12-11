@@ -27,6 +27,7 @@ from .environments import DeploymentEnvironment
 if TYPE_CHECKING:
     from racksdb import RacksDB
     from .settings import RuntimeSettings
+    from .os import OSDatabase
 
 logger = logging.getLogger(__name__)
 
@@ -125,6 +126,45 @@ class EmulatedCluster:
         return names
 
     @staticmethod
+    def _node_os(tags, default: str, os_per_tag: dict[str, str]) -> str:
+        """Return the OS of a node with the given RacksDB tags: the OS mapped to
+        its tags, or the default OS when none is mapped. Raise FireHPCRuntimeError
+        when its tags are mapped to different OS."""
+        mapped = {os_per_tag[tag] for tag in tags if tag in os_per_tag}
+        if len(mapped) > 1:
+            raise FireHPCRuntimeError(
+                f"Node tags {', '.join(sorted(tags))} are mapped to different OS "
+                f"{', '.join(sorted(mapped))}"
+            )
+        if mapped:
+            return mapped.pop()
+        return default
+
+    @classmethod
+    def _containers_os(
+        cls,
+        infrastructure,
+        emulator_mode: bool,
+        default: str,
+        os_per_tag: dict[str, str],
+    ) -> dict[str, str]:
+        """Return the OS of the containers of the cluster, indexed by container
+        name.
+
+        The OS of a node is selected with its RacksDB tags, default OS for nodes
+        without tag mapped to an OS. In emulator mode, the compute container has
+        the OS of compute tag.
+        """
+        result = {}
+        for node in infrastructure.nodes:
+            if emulator_mode and "compute" in node.tags:
+                continue
+            result[node.name] = cls._node_os(node.tags, default, os_per_tag)
+        if emulator_mode and "compute" not in result:
+            result["compute"] = cls._node_os(["compute"], default, os_per_tag)
+        return result
+
+    @staticmethod
     def _inventory_groups(infrastructure, emulator_mode: bool) -> dict[str, list]:
         """Return the Ansible inventory groups with their nodes names.
 
@@ -163,9 +203,51 @@ class EmulatedCluster:
             self.name, content["fhpc_users"], content["fhpc_groups"]
         )
 
+    def _import_image(self, url: str, update: bool) -> str:
+        """Import base image from URL unless already present, or when update is
+        True. Return the name of the base image."""
+        provider = self.provider
+        base_image_name = os.path.basename(url).split(".")[0]
+
+        # Check if base image is already present. If not or update is True,
+        # download it. Otherwise, just use it in place.
+        if not provider.image_exists(name=base_image_name):
+            logger.info("Base image %s must be imported", base_image_name)
+            provider.import_image(url=url, name=base_image_name)
+        else:
+            logger.info("Base image %s is already imported", base_image_name)
+            if update:
+                logger.info(
+                    "Base image %s must be updated, removing it", base_image_name
+                )
+                provider.remove_image(name=base_image_name)
+                provider.import_image(url=url, name=base_image_name)
+        return base_image_name
+
+    def select_os(self, db: RacksDB, os_per_tag: dict[str, str]) -> None:
+        """Select the OS of every container with RacksDB nodes tags mapped to OS,
+        default OS of cluster settings for other nodes, and save it in cluster
+        settings."""
+        infrastructure = db.infrastructures[self.name]
+        self.cluster_settings.containers_os = self._containers_os(
+            infrastructure,
+            self.cluster_settings.slurm_emulator,
+            self.cluster_settings.os,
+            os_per_tag,
+        )
+        nodes_tags = {tag for node in infrastructure.nodes for tag in node.tags}
+        for tag, _os in os_per_tag.items():
+            if tag not in nodes_tags:
+                logger.warning(
+                    "No node of cluster %s has tag %s mapped to OS %s",
+                    self.name,
+                    tag,
+                    _os,
+                )
+
     def deploy(
         self,
-        url: str,
+        os_db: OSDatabase,
         update_os_image: bool,
         db: RacksDB,
     ) -> None:
@@ -177,26 +259,10 @@ class EmulatedCluster:
 
         provider = self.provider
 
-        base_image_name = os.path.basename(url).split(".")[0]
-
         if self.host.is_remote:
             logger.info(
                 "Deploying cluster %s on remote host %s", self.name, self.remote
             )
-
-        # Check if base image is already present. If not or update_os_image is
-        # True, download it. Otherwise, just use it in place.
-        if not provider.image_exists(name=base_image_name):
-            logger.info("Base image %s must be imported", base_image_name)
-            provider.import_image(url=url, name=base_image_name)
-        else:
-            logger.info("Base image %s is already imported", base_image_name)
-            if update_os_image:
-                logger.info(
-                    "Base image %s must be updated, removing it", base_image_name
-                )
-                provider.remove_image(name=base_image_name)
-                provider.import_image(url=url, name=base_image_name)
 
         # Emulator mode starts every node except compute nodes, and a container
         # named compute. RacksDB compute names stay virtual slurmd instances.
@@ -204,9 +270,17 @@ class EmulatedCluster:
             infrastructure, self.cluster_settings.slurm_emulator
         )
 
+        # Import base image of every OS of the cluster
+        images = {}
         for name in names:
-            logger.info("Cloning base image for %s.%s", name, self.name)
-            provider.create_machine(base=base_image_name, name=name)
+            _os = self.cluster_settings.container_os(name)
+            if _os not in images:
+                images[_os] = self._import_image(os_db.url(_os), update_os_image)
+
+        for name in names:
+            image = images[self.cluster_settings.container_os(name)]
+            logger.info("Cloning base image %s for %s.%s", image, name, self.name)
+            provider.create_machine(base=image, name=name)
 
         logger.info("Preparing cluster %s shared resources", self.name)
         provider.prepare_cluster()

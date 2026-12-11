@@ -22,7 +22,6 @@ from firehpc.settings import (
     resolve_remote,
 )
 
-
 BASE_SETTINGS = {
     "os": "debian12",
     "environment": "ansible-latest",
@@ -342,6 +341,24 @@ class TestClusterSettingsRemote(unittest.TestCase):
             remote="",
         )
         self.assertIsNone(settings.remote)
+
+
+class TestClusterSettingsContainersOS(unittest.TestCase):
+    def test_containers_os(self):
+        settings = ClusterSettings.from_values(
+            os="rocky9", environment="ansible-latest", slurm_emulator=False
+        )
+        self.assertNotIn("containers_os", settings.serialize())
+        settings.containers_os = {"admin": "rocky9", "srv01": "debian13"}
+        copy_ = ClusterSettings.deserialize(settings.serialize())
+        self.assertEqual(copy_.containers_os, settings.containers_os)
+        self.assertEqual(copy_.container_os("srv01"), "debian13")
+
+    def test_container_os_default(self):
+        # Clusters deployed before OS were saved per container
+        settings = ClusterSettings.deserialize(copy.deepcopy(BASE_SETTINGS))
+        self.assertEqual(settings.containers_os, {})
+        self.assertEqual(settings.container_os("admin"), "debian12")
 
 
 class TestUserPreferences(unittest.TestCase):

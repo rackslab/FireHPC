@@ -161,6 +161,8 @@ class ClusterSettings:
     racksdb: ClusterRacksDBSettings
     custom: t.Optional[Path] = None
     remote: t.Optional[str] = None
+    # OS of containers selected at deployment, indexed by container name
+    containers_os: dict[str, str] = dataclasses.field(default_factory=dict)
 
     @classmethod
     def from_values(
@@ -193,7 +195,13 @@ class ClusterSettings:
             ClusterRacksDBSettings.deserialize(content.get("racksdb")),
             optional_absolute_path(content.get("custom")),
             content.get("remote") or None,
+            dict(content.get("containers_os") or {}),
         )
+
+    def container_os(self, name: str) -> str:
+        """Return the OS of the given container. Containers of clusters deployed
+        before OS were saved per container have the default OS."""
+        return self.containers_os.get(name, self.os)
 
     def update_from_args(self, args):
         self.slurm_emulator = args.slurm_emulator
@@ -214,4 +222,6 @@ class ClusterSettings:
             result["custom"] = str(self.custom)
         if self.remote:
             result["remote"] = self.remote
+        if self.containers_os:
+            result["containers_os"] = dict(self.containers_os)
         return result

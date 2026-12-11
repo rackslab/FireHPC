@@ -47,6 +47,8 @@ and this project adheres to
   DCGM metrics follow the Slurm jobs allocated to the GPUs.
 - cli: Add `deploy --update-os-image` option to force download of base OS image
   when already present on host.
+- cli: Add `deploy --os-per-tag` option to deploy nodes with different OS in
+  one cluster, selected by RacksDB tags (#72).
 - conf: Support running machinectl on the host of machines through a helper
   command in machinectl connection plugin, with
   `ansible_machinectl_remote_helper` variable.

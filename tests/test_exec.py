@@ -46,6 +46,20 @@ class TestArgs(unittest.TestCase):
         args = self.parse_deploy(["--users", str(MIN_USERS)])
         self.assertEqual(args.users, MIN_USERS)
 
+    def test_os_per_tag(self):
+        self.assertEqual(self.parse_deploy([]).os_per_tag, [])
+        args = self.parse_deploy(
+            ["--os-per-tag", "service=rocky9", "--os-per-tag", "gpu=debian12"]
+        )
+        self.assertEqual(args.os_per_tag, [("service", "rocky9"), ("gpu", "debian12")])
+
+    def test_os_per_tag_invalid(self):
+        for value in ("service", "=rocky9", "service="):
+            with self.subTest(value=value):
+                with self.assertRaises(SystemExit):
+                    with contextlib.redirect_stderr(io.StringIO()):
+                        self.parse_deploy(["--os-per-tag", value])
+
 
 class TestRemoteArgs(unittest.TestCase):
     def parse_args(self, args):
@@ -90,8 +104,9 @@ class TestDeployState(unittest.TestCase):
         self.cli.runtime_settings = mock.Mock()
         os_db = mock.patch("firehpc.exec.OSDatabase").start().return_value
         os_db.supported.return_value = True
-        os_db.environment.return_value = "ansible-latest"
+        os_db.compatible_environment.return_value = "ansible-latest"
         os_db.url.return_value = "https://images.example.org/debian13.tar.xz"
+        self.select_os = mock.patch("firehpc.exec.EmulatedCluster.select_os").start()
         self.addCleanup(mock.patch.stopall)
         self.state = Path(self.tmpdir.name) / "clusters" / "hpc"
 
@@ -127,6 +142,42 @@ class TestDeployState(unittest.TestCase):
         mock.patch("firehpc.exec.EmulatedCluster.conf").start()
         self.cli._execute_deploy()
         deploy.assert_called_once()
+
+    def deploy_settings(self):
+        mock.patch.object(FireHPCExec, "_load_racksdb").start()
+        mock.patch("firehpc.exec.EmulatedCluster.check_host").start()
+        mock.patch("firehpc.exec.EmulatedCluster.deploy").start()
+        mock.patch("firehpc.exec.EmulatedCluster.conf").start()
+        self.cli._execute_deploy()
+        return ClusterState(self.cli.user_state, "hpc").load()
+
+    def test_os_per_tag(self):
+        self.cli.args.os_per_tag = [("service", "rocky8")]
+        compatible = self.cli_os_db().compatible_environment
+        compatible.return_value = "ansible-2.16"
+        settings = self.deploy_settings()
+        compatible.assert_called_once_with(["debian13", "rocky8"])
+        self.select_os.assert_called_once_with(mock.ANY, {"service": "rocky8"})
+        self.assertEqual(settings.os, "debian13")
+        self.assertEqual(settings.environment, "ansible-2.16")
+
+    def test_os_per_tag_unsupported(self):
+        self.cli.args.os_per_tag = [("service", "unknown")]
+        self.cli_os_db().supported.side_effect = lambda _os: _os != "unknown"
+        with self.assertRaises(SystemExit):
+            self.cli._execute_deploy()
+        self.assertFalse(self.state.exists())
+
+    def test_os_per_tag_duplicate(self):
+        self.cli.args.os_per_tag = [("service", "rocky8"), ("service", "rocky9")]
+        with self.assertRaisesRegex(FireHPCRuntimeError, "multiple OS"):
+            self.cli._execute_deploy()
+        self.assertFalse(self.state.exists())
+
+    def cli_os_db(self):
+        from firehpc import exec as exec_module
+
+        return exec_module.OSDatabase.return_value
 
 
 class TestClean(unittest.TestCase):

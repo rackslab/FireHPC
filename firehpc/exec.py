@@ -52,6 +52,17 @@ def users_count(value: str) -> int:
     return count
 
 
+def os_per_tag(value: str) -> tuple[str, str]:
+    """Parse deploy --os-per-tag TAG=OS."""
+    tag, sep, _os = value.partition("=")
+    tag, _os = tag.strip(), _os.strip()
+    if not sep or not tag or not _os:
+        raise argparse.ArgumentTypeError(
+            f"invalid value {value!r}, expected format TAG=OS"
+        )
+    return tag, _os
+
+
 class FireHPCExec:
     @classmethod
     def run(cls):
@@ -139,6 +150,17 @@ class FireHPCExec:
             "--os",
             help="Operating system to deploy",
             required=True,
+        )
+        parser_deploy.add_argument(
+            "--os-per-tag",
+            metavar="TAG=OS",
+            help=(
+                "Operating system to deploy on nodes with this RacksDB tag, other "
+                "nodes are deployed with --os (can be repeated)"
+            ),
+            type=os_per_tag,
+            action="append",
+            default=[],
         )
         parser_deploy.add_argument(
             "--update-os-image",
@@ -446,12 +468,23 @@ class FireHPCExec:
         bootstrap(self.user_state, self.runtime_settings)
 
     def _execute_deploy(self):
+        # Map of RacksDB tags to OS
+        tags_os = {}
+        for tag, _os in self.args.os_per_tag:
+            if tag in tags_os and tags_os[tag] != _os:
+                raise FireHPCRuntimeError(
+                    f"Tag {tag} is mapped to multiple OS {tags_os[tag]} and {_os}"
+                )
+            tags_os[tag] = _os
+
         # Load images sources
         os_db = OSDatabase(self.runtime_settings)
-        if not os_db.supported(self.args.os):
-            logger.critical("OS %s is not supported", self.args.os)
-            logger.info("Run `firehpc images` to get the list of supported OS")
-            sys.exit(1)
+        cluster_os = [self.args.os] + list(tags_os.values())
+        for _os in cluster_os:
+            if not os_db.supported(_os):
+                logger.critical("OS %s is not supported", _os)
+                logger.info("Run `firehpc images` to get the list of supported OS")
+                sys.exit(1)
 
         remote = resolve_remote(self.args, self.preferences)
 
@@ -480,7 +513,7 @@ class FireHPCExec:
                 )
         cluster_settings = ClusterSettings.from_values(
             os=self.args.os,
-            environment=os_db.environment(self.args.os),
+            environment=os_db.compatible_environment(cluster_os),
             slurm_emulator=self.args.slurm_emulator,
             db=self.args.db,
             schema=self.args.schema,
@@ -495,6 +528,9 @@ class FireHPCExec:
         cluster = EmulatedCluster(
             self.runtime_settings, self.args.cluster, state, cluster_settings
         )
+
+        # Select OS of containers, saved in cluster settings
+        cluster.select_os(db, tags_os)
 
         # Check cluster host before saving cluster settings, so that an unreachable
         # host does not leave a cluster state that cannot be cleaned.
@@ -519,7 +555,7 @@ class FireHPCExec:
             ).users_directory
 
         # Deploy cluster
-        cluster.deploy(os_db.url(self.args.os), self.args.update_os_image, db)
+        cluster.deploy(os_db, self.args.update_os_image, db)
         cluster.conf(
             db,
             playbooks=["bootstrap", "site"],
