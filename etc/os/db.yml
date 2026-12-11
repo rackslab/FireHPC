@@ -34,3 +34,6 @@ os:
   opensuse16:
     url: https://hpck.it/osi/firehpc/main/node-opensuse16_1.raw.xz
     environment: ansible-latest
+  ubuntu2604:
+    url: https://hpck.it/osi/firehpc/main/node-ubuntu2604_1.raw.xz
+    environment: ansible-latest
