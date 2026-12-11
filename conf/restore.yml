@@ -4,6 +4,10 @@
   - import_role:
       name: common
       tasks_from: restore
+
+- hosts: admin:login:compute
+  remote_user: root
+  tasks:
   - import_role:
       name: slurm
       tasks_from: restore

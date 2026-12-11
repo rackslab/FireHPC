@@ -67,6 +67,8 @@ and this project adheres to
 - docs: Mention `clean --all` option and kept secrets in manpage.
 
 ### Changed
+- conf: Do not deploy Slurm, RacksDB and ClusterShell on nodes outside admin,
+  login and compute groups.
 - conf: Confine Slurm jobs in cgroups outside emulator mode, with
   `TaskPlugin=task/cgroup,task/affinity` in `slurm.conf` and `ConstrainCores`
   and `ConstrainRAMSpace` in `cgroup.conf`. Jobs cgroups get their allocated
