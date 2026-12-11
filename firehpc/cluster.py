@@ -53,10 +53,13 @@ class ClusterStatus:
     containers: list[str]
     directory: UsersDirectory
     settings: ClusterSettings
+    # OS of containers, indexed by container name
+    os: dict[str, str]
 
     def _generic(self):
         return {
             "containers": self.containers,
+            "os": self.os,
             "users": self.directory._users_generic(),
             "settings": self.settings.serialize(),
             "groups": self.directory._groups_generic(),
@@ -503,8 +506,10 @@ class EmulatedCluster:
         self.provider.stop()
 
     def status(self) -> ClusterStatus:
+        running = self.provider.running()
         return ClusterStatus(
-            self.provider.running(),
+            running,
             self.users_directory,
             self.cluster_settings,
+            {name: self.cluster_settings.container_os(name) for name in running},
         )

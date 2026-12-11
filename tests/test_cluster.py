@@ -233,6 +233,19 @@ class TestDeploy(unittest.TestCase):
             cluster.select_os(self.db, {"service": "debian13", "monitoring": "rocky10"})
         self.assertEqual(cluster.cluster_settings.containers_os, {})
 
+    def test_status_os(self):
+        self.provider.running.return_value = ["admin", "srv01"]
+        mock.patch.object(
+            EmulatedCluster, "users_directory", new_callable=mock.PropertyMock
+        ).start()
+        cluster = self.cluster()
+        cluster.cluster_settings.containers_os = {
+            "admin": "rocky9",
+            "srv01": "debian13",
+            "srv02": "debian13",
+        }
+        self.assertEqual(cluster.status().os, {"admin": "rocky9", "srv01": "debian13"})
+
 
 class TestHostsTemplate(unittest.TestCase):
     def test_render(self):

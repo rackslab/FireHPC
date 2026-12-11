@@ -62,7 +62,10 @@ class ClusterStatusConsoleDumper:
         # List of containers
         result += "containers:\n"
         for container in obj.containers:
-            result += f"  {container} is running\n"
+            result += f"  {container} is running"
+            if container in obj.os:
+                result += f" ({obj.os[container]})"
+            result += "\n"
 
         # Cluster settings
         result += "settings:\n"
