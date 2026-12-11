@@ -1,4 +1,9 @@
 ---
+nvidia_fake_enabled: false
+nvidia_fake_emulator: false
+# When false, the package and its configuration file are installed, but the
+# fake DCGM exporter service is not configured and stays stopped.
+nvidia_fake_dcgm_enabled: true
 nvidia_fake_package: firehpc-nvidia-fake
 nvidia_fake_config_path: /etc/firehpc/nvidia-fake.json
 nvidia_fake_dcgm_port: 9400

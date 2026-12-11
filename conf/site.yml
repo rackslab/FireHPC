@@ -53,6 +53,10 @@
 - hosts: compute
   remote_user: root
   roles:
+    - role: nvidia-fake
+      when:
+      - nvidia_fake_enabled
+      tags: [ nvidia-fake ]
     - role: ceems
       when:
       - ceems_enabled

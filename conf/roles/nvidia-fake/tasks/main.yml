@@ -1,4 +1,12 @@
 ---
+- name: Check Slurm emulator mode is disabled
+  ansible.builtin.assert:
+    that:
+      - not nvidia_fake_emulator
+    fail_msg: >-
+      Fake NVIDIA GPUs are not supported in Slurm emulator mode: emulated
+      nodes have no GPU GRES.
+
 - name: Find type of current compute node
   ansible.builtin.set_fact:
     nvidia_fake_node_type: "{{ nvidia_fake_compute_nodes | selectattr('nodes', 'contains', ansible_facts['hostname']) | list | first | default({'gpus': {}}) }}"
@@ -54,6 +62,7 @@
         owner: root
         group: root
         mode: "0755"
+      when: nvidia_fake_dcgm_enabled
 
     - name: Deploy fake DCGM exporter service override
       ansible.builtin.template:
@@ -63,6 +72,7 @@
         group: root
         mode: "0644"
       notify: Restart firehpc-dcgm-exporter
+      when: nvidia_fake_dcgm_enabled
 
     - name: Ensure fake DCGM exporter service is started and enabled
       ansible.builtin.systemd_service:
@@ -70,3 +80,19 @@
         state: started
         enabled: true
         daemon_reload: true
+      when: nvidia_fake_dcgm_enabled
+
+    # Packages may enable and start the service on installation.
+    - name: Remove fake DCGM exporter service override
+      ansible.builtin.file:
+        path: "{{ nvidia_fake_dcgm_service_override_path }}"
+        state: absent
+      when: not nvidia_fake_dcgm_enabled
+
+    - name: Ensure fake DCGM exporter service is stopped and disabled
+      ansible.builtin.systemd_service:
+        name: firehpc-dcgm-exporter
+        state: stopped
+        enabled: false
+        daemon_reload: true
+      when: not nvidia_fake_dcgm_enabled

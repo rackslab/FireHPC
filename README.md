@@ -287,8 +287,13 @@ constraints, CEEMS reports all the CPUs and memory of the node for every job.
 Set `slurm_task_cgroup: false` to opt out. Devices are not constrained, as all
 fake GPUs are links to `/dev/null`.
 
-CEEMS is not supported in Slurm emulator mode. The fake tools are developed in
-[`utils/nvidia-fake`](utils/nvidia-fake).
+Fake GPUs can also be deployed without CEEMS with `nvidia_fake_enabled: true`,
+for example to test the deployment of CEEMS or DCGM exporters on GPU nodes.
+With `nvidia_fake_dcgm_enabled: false`, the fake DCGM exporter is not started,
+leaving port 9400 free.
+
+CEEMS and fake GPUs are not supported in Slurm emulator mode. The fake tools are
+developed in [`utils/nvidia-fake`](utils/nvidia-fake).
 
 ### Remote host
 

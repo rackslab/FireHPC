@@ -4,3 +4,4 @@
     name: firehpc-dcgm-exporter
     state: restarted
     daemon_reload: true
+  when: nvidia_fake_dcgm_enabled
