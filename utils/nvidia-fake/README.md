@@ -59,9 +59,9 @@ resolves the deprecated names, so dcgm-exporter 4.9.0 and later with a counters
 CSV that lists them, like the one recommended by CEEMS, match `4.8.4`.
 
 The emitted metrics are the exporter default counters, plus the profiling
-counters read by CEEMS recording rules (`SM_ACTIVE`, `SM_OCCUPANCY`,
-`PIPE_FP*_ACTIVE`, `NVLINK_*_BYTES`, `POWER_USAGE_INSTANT`). See
-[`catalog.py`](firehpc_nvidia_fake/catalog.py) for the full list.
+counters read by CEEMS recording rules (`GR_ENGINE_ACTIVE`, `SM_ACTIVE`,
+`SM_OCCUPANCY`, `PIPE_FP*_ACTIVE`, `NVLINK_*_BYTES`, `POWER_USAGE_INSTANT`).
+See [`catalog.py`](firehpc_nvidia_fake/catalog.py) for the full list.
 
 ## Configuration
 

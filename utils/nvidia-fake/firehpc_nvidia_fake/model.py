@@ -64,6 +64,8 @@ class JobProfile:
         self.pcie_rx = rng.uniform(0.5e9, 4e9)
         self.nvlink_tx = rng.uniform(0, 20e9)
         self.nvlink_rx = rng.uniform(0, 20e9)
+        # Drawn last to keep the other values of existing profiles.
+        self.gr_ratio = rng.uniform(0.90, 1.0)
 
 
 class GPUModel:
@@ -152,7 +154,7 @@ class GPUModel:
             "memory_util": self._profile_ratio("dram"),
             "enc_util": 0.0,
             "dec_util": 0.0,
-            "gr_engine_active": _clamp(self.util, 0.0, 1.0),
+            "gr_engine_active": self._profile_ratio("gr_ratio"),
             "sm_active": sm_active,
             "sm_occupancy": _clamp(
                 sm_active * (self.profile.occupancy if self.profile else 0.0), 0.0, 1.0

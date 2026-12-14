@@ -50,6 +50,7 @@ def test_idle(config):
     assert values["fb_used"] == 0.0
     assert values["power"] == gpu.power_idle_w
     assert values["sm_active"] == 0.0
+    assert values["gr_engine_active"] == 0.0
 
 
 def test_busy(config):
@@ -66,6 +67,11 @@ def test_busy(config):
             assert UTIL_MIN - 0.01 <= values["util"] <= UTIL_MAX
             assert values["fb_used"] > 0.25 * values["fb_total"]
             assert values["power"] > gpu.power_idle_w + 100
+            assert (
+                0.9 * values["util"] - 1e-9
+                <= values["gr_engine_active"]
+                <= values["util"]
+            )
 
 
 def test_idle_decay_smooth(config):

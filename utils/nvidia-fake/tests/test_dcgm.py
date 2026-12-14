@@ -173,6 +173,33 @@ def test_busy_gpus_follow_jobs(config, tmp_path):
     assert power["0"] > 200
 
 
+ENGINE_NAMES = {
+    "legacy": ("DCGM_FI_DEV_GPU_UTIL", 100.0, "DCGM_FI_PROF_GR_ENGINE_ACTIVE"),
+    "4.8.4": ("DCGM_FI_DEV_GPU_UTIL", 100.0, "DCGM_FI_PROF_GR_ENGINE_ACTIVE"),
+    "current": ("DCGM_FI_DEV_GPU_UTIL_RATIO", 1.0, "DCGM_FI_PROF_GR_ENGINE_UTIL_RATIO"),
+}
+
+
+@pytest.mark.parametrize("flavor", list(ENGINE_NAMES))
+def test_gr_engine_follows_util(config, tmp_path, flavor):
+    util_name, util_scale, engine_name = ENGINE_NAMES[flavor]
+    exporter, clock = _exporter(config, tmp_path, flavor, jobs={"42": "0,2"})
+    for _ in range(60):
+        exporter.render()
+        clock.now += 1.0
+    samples, _ = _samples(exporter.render())
+    for gpu in "012":
+        util = samples[(util_name, gpu)][0] / util_scale
+        engine = samples[(engine_name, gpu)][0]
+        assert 0.0 <= engine <= 1.0
+        if gpu == "1":
+            assert util == 0.0
+            assert engine == 0.0
+        else:
+            # Legacy GPU_UTIL is rounded to an integer percent.
+            assert 0.9 * util - 0.01 <= engine <= util + 0.01
+
+
 def test_unit_conversions(config, tmp_path):
     legacy, legacy_clock = _exporter(config, tmp_path / "a", "4.8.4", {"42": "0"})
     current, current_clock = _exporter(config, tmp_path / "b", "current", {"42": "0"})
