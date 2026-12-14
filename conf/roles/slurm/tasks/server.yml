@@ -70,9 +70,7 @@
     owner: slurm
     group: slurm
     mode: 0400
-  when:
-  - slurm_with_slurmrestd
-  - slurm_with_jwt
+  when: slurm_with_jwt
 
 # This is required on redhat based distributions as the service is not
 # automatically started by the RPM packages, and it does not hurt on Debian.

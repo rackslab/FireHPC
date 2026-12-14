@@ -181,6 +181,8 @@ and this project adheres to
     can resolve its systemd dynamic user in NSS.
   - Replace embedded Jinja templates by inline variable references in redis,
     ldap and users role.
+  - Deploy Slurm JWT signing key when JWT authentication is enabled without
+    slurmrestd (#87).
   - Create slurm system user and group on Debian before deploying slurm.conf.
     SchedMD upstream packages do not create this account, unlike legacy Debian
     slurm-wlm packages.

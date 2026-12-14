@@ -17,7 +17,7 @@
     path: "{{ slurm_local_jwt_key_file | dirname }}"
     state: directory
     recurse: true
-  when: (slurm_with_slurmrestd and slurm_with_jwt) or not slurm_with_munge
+  when: slurm_with_jwt or not slurm_with_munge
 
 - name: Generate slurm key
   ansible.builtin.command:
@@ -41,6 +41,4 @@
   ansible.builtin.command:
     cmd: "dd if=/dev/urandom of={{ slurm_local_jwt_key_file }} bs=32 count=1"
     creates: "{{ slurm_local_jwt_key_file }}"
-  when:
-  - slurm_with_slurmrestd
-  - slurm_with_jwt
+  when: slurm_with_jwt
