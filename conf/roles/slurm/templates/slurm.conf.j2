@@ -41,16 +41,7 @@ AccountingStorageType=accounting_storage/slurmdbd # default: accounting_storage/
 AccountingStorageHost={{ slurm_server }}          # must be specified, as soon as slurmdbd is used
 AccountingStorageEnforce=qos,limits,associations  # default: none
 {% if slurm_with_gres_gpu and 'AccountingStorageTRES' not in slurm_params %}
-{% set gpu_tres = ['gres/gpu'] %}
-{% for node_type in slurm_compute_nodes %}
-{% for model in node_type.gpus %}
-{% set spec = slurm_gpus_models_map.get(model, {}) %}
-{% set gpu_type = spec.type | default(none, true) %}
-{% if gpu_type %}
-{% set _ = gpu_tres.append('gres/gpu:' ~ gpu_type) %}
-{% endif %}
-{% endfor %}
-{% endfor %}
+{% set gpu_tres = ['gres/gpu'] + (slurm_gpus_slots | fake_gpus_types | map('regex_replace', '^', 'gres/gpu:') | list) %}
 {% if slurm_shard.enabled %}
 {% set _ = gpu_tres.append('gres/shard') %}
 {% endif %}
@@ -83,7 +74,7 @@ GresTypes=gpu{% if slurm_shard.enabled %},shard{% endif %}
 {% set node_count = (node_names | nodeset_expand) | length -%}
 {% set shards_per_gpu = slurm_shards_per_gpu.get(node_type.type, 0) | int -%}
 {% set gpu_count = node_type.gpus.values() | sum -%}
-NodeName={{ node_names }} Sockets={{ node_type.sockets }} CoresPerSocket={{ node_type.cores }} RealMemory={{ node_type.memory }}{% if not slurm_emulator and node_type.gpus | length > 0 %} Gres={% for model, nb in node_type.gpus.items() %}{% set spec = slurm_gpus_models_map.get(model, {}) %}{% set gpu_type = spec.type | default(none, true) %}gpu{% if gpu_type %}:{{ gpu_type }}{% endif %}:{{ nb }}{% if not loop.last %},{% endif %}{% endfor %}{% if shards_per_gpu > 0 %},shard:{{ gpu_count * shards_per_gpu }}{% endif %}{% endif %}{% if slurm_emulator %} NodeHostname={{ slurm_emulator_host }} NodeAddr={{ slurm_emulator_host }} Port=[{{ slurm_emulator_ports.port }}-{{ slurm_emulator_ports.port + node_count - 1 }}]{% endif %} State=UNKNOWN
+NodeName={{ node_names }} Sockets={{ node_type.sockets }} CoresPerSocket={{ node_type.cores }} RealMemory={{ node_type.memory }}{% if not slurm_emulator and node_type.gpus | length > 0 %} Gres={{ slurm_gpus_slots[node_type.type] | fake_gpus_gres }}{% if shards_per_gpu > 0 %},shard:{{ gpu_count * shards_per_gpu }}{% endif %}{% endif %}{% if slurm_emulator %} NodeHostname={{ slurm_emulator_host }} NodeAddr={{ slurm_emulator_host }} Port=[{{ slurm_emulator_ports.port }}-{{ slurm_emulator_ports.port + node_count - 1 }}]{% endif %} State=UNKNOWN
 {% if slurm_emulator -%}
 {% set slurm_emulator_ports.port = slurm_emulator_ports.port + node_count -%}
 {% endif -%}

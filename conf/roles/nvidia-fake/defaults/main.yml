@@ -21,9 +21,25 @@ nvidia_fake_cuda_version: "12.8"
 # List of compute node types, with nodes and gpus (map of RacksDB GPU model to
 # number of GPUs) keys, as in slurm_compute_nodes.
 nvidia_fake_compute_nodes: []
+# MIG layouts, keyed by RacksDB node type id. Each item enables MIG on the GPU
+# at index gpu on the nodes of this type (GPUs indexes follow the order of the
+# models, then their count), with one MIG instance per profile in instances.
+# GPUs not listed stay whole. Profiles are the keys of mig.profiles of the GPU
+# model in nvidia_fake_models_profiles. Example:
+#
+#   nvidia_fake_mig_layouts:
+#     gpu-mig:
+#     - gpu: 0
+#       instances: [1g.10gb, 1g.10gb, 2g.20gb, 3g.40gb]
+#
+# Slurm role gets the same layouts to declare one GRES per MIG instance.
+nvidia_fake_mig_layouts: {}
 # Characteristics of emulated GPUs, keyed by RacksDB GPU model. name is the
 # product name reported by nvidia-smi. CEEMS finds the number of SMs of a GPU
-# from its product name (eg. H100, A100).
+# from its product name (eg. H100, A100). mig is set on models supporting MIG:
+# slices is the number of compute slices of the GPU, profiles gives the
+# memory and number of SMs of each MIG profile. The number of slices of a
+# profile is its prefix (eg. 3 for 3g.40gb).
 nvidia_fake_models_profiles:
   Nvidia H100:
     name: NVIDIA H100 80GB HBM3
@@ -31,18 +47,45 @@ nvidia_fake_models_profiles:
     memory_mib: 81559
     power_idle_w: 70
     power_max_w: 700
+    mig:
+      slices: 7
+      profiles:
+        1g.10gb: {memory_mib: 9856, sm_count: 16}
+        1g.20gb: {memory_mib: 19968, sm_count: 16}
+        2g.20gb: {memory_mib: 19968, sm_count: 32}
+        3g.40gb: {memory_mib: 40192, sm_count: 60}
+        4g.40gb: {memory_mib: 40192, sm_count: 64}
+        7g.80gb: {memory_mib: 80384, sm_count: 132}
   Nvidia H200:
     name: NVIDIA H200
     architecture: Hopper
     memory_mib: 143771
     power_idle_w: 75
     power_max_w: 700
+    mig:
+      slices: 7
+      profiles:
+        1g.18gb: {memory_mib: 16384, sm_count: 16}
+        1g.35gb: {memory_mib: 32768, sm_count: 16}
+        2g.35gb: {memory_mib: 32768, sm_count: 32}
+        3g.71gb: {memory_mib: 69632, sm_count: 60}
+        4g.71gb: {memory_mib: 69632, sm_count: 64}
+        7g.141gb: {memory_mib: 140288, sm_count: 132}
   Nvidia A100:
     name: NVIDIA A100-SXM4-80GB
     architecture: Ampere
     memory_mib: 81920
     power_idle_w: 55
     power_max_w: 400
+    mig:
+      slices: 7
+      profiles:
+        1g.10gb: {memory_mib: 9728, sm_count: 14}
+        1g.20gb: {memory_mib: 19968, sm_count: 14}
+        2g.20gb: {memory_mib: 19968, sm_count: 28}
+        3g.40gb: {memory_mib: 40192, sm_count: 42}
+        4g.40gb: {memory_mib: 40192, sm_count: 56}
+        7g.80gb: {memory_mib: 80896, sm_count: 98}
   Nvidia L40S:
     name: NVIDIA L40S
     architecture: Ada Lovelace
@@ -55,6 +98,12 @@ nvidia_fake_models_profiles:
     memory_mib: 97887
     power_idle_w: 30
     power_max_w: 600
+    mig:
+      slices: 4
+      profiles:
+        1g.24gb: {memory_mib: 24064, sm_count: 46}
+        2g.48gb: {memory_mib: 48384, sm_count: 94}
+        4g.96gb: {memory_mib: 97024, sm_count: 188}
   Nvidia V100:
     name: Tesla V100-SXM2-32GB
     architecture: Volta

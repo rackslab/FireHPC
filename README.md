@@ -297,6 +297,26 @@ for example to test the deployment of CEEMS or DCGM exporters on GPU nodes.
 With `nvidia_fake_dcgm_enabled: false`, the fake DCGM exporter is not started,
 leaving port 9400 free.
 
+Fake GPUs can have NVIDIA MIG instances, declared per RacksDB node type with
+`nvidia_fake_mig_layouts`. GPUs are indexed on the node in the order of their
+models, then their count. GPUs not listed stay whole:
+
+```yaml
+nvidia_fake_mig_layouts:
+  gpu-mig:
+  - gpu: 0
+    instances: [1g.10gb, 1g.10gb, 2g.20gb, 3g.40gb]
+```
+
+Profiles are those of the GPU model in `nvidia_fake_models_profiles` (H100,
+H200, A100 and RTX PRO 6000 support MIG). Each instance is a Slurm GPU GRES
+typed by its profile (eg. `gpu:1g.10gb:2`), so jobs can request an instance
+with `--gres=gpu:1g.10gb:1`. The fake DCGM exporter reports instances
+separately, with `GPU_I_ID` and `GPU_I_PROFILE` labels, each following the job
+allocated to it. As MIG instances are typed GPUs with topology, the other GPU
+models of a node type with MIG need a `type` in `slurm_gpus_models_map`, with
+topology. Shards are not supported on node types with MIG.
+
 CEEMS and fake GPUs are not supported in Slurm emulator mode. The fake tools are
 developed in [`utils/nvidia-fake`](utils/nvidia-fake).
 

@@ -49,7 +49,7 @@
     state: link
   # The loop is evaluated before when, and the node type fact is not set in
   # Slurm emulator mode.
-  loop: "{{ range((slurm_current_compute_node_type | default({'gpus': {}}))['gpus'].values() | sum) | list }}"
+  loop: "{{ range(slurm_gpus_slots.get((slurm_current_compute_node_type | default({'type': none}))['type'], []) | length) | list }}"
   notify:
     - Restart slurmd
   when:

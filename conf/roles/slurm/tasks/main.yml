@@ -21,6 +21,14 @@
     group: root
     mode: '0755'
 
+# GPU slots of each compute node type, keyed by node type id: whole GPUs and
+# MIG instances, in the order of fake nvidia-smi and CEEMS GPU indexes. Raises
+# an error on invalid MIG layout. MIG layouts are ignored in Slurm emulator
+# mode, where nodes have no GPU GRES.
+- name: Set slurm GPU slots fact
+  ansible.builtin.set_fact:
+    slurm_gpus_slots: "{{ slurm_compute_nodes | fake_gpus_slots_map(slurm_gpus_models_map, slurm_emulator | ternary({}, slurm_mig_layouts), slurm_shards_per_gpu) }}"
+
 - name: Deploy slurm configuration file
   ansible.builtin.template:
     src: slurm.conf.j2

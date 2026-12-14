@@ -105,6 +105,8 @@ metrics_ceems_targets: "{{ slurm_compute_nodes | map(attribute='nodes') | flatte
 metrics_dcgm_targets: "{{ (nvidia_fake_dcgm_enabled | default(true)) | ternary(slurm_compute_nodes | rejectattr('gpus', 'equalto', {}) | map(attribute='nodes') | flatten | nodeset_fold | nodeset_expand | map('regex_replace', '$', '.' ~ fhpc_cluster ~ ':' ~ (nvidia_fake_dcgm_port | default(9400))) | list, []) }}"
 nvidia_fake_emulator: "{{ fhpc_emulator_mode }}"
 nvidia_fake_compute_nodes: "{{ slurm_compute_nodes }}"
+# MIG layouts of fake GPUs, also declared as Slurm GRES.
+slurm_mig_layouts: "{{ nvidia_fake_mig_layouts | default({}) }}"
 ceems_emulator: "{{ fhpc_emulator_mode }}"
 ceems_compute_nodes: "{{ slurm_compute_nodes }}"
 # CEEMS exporter does not find Slurm >= 26.05 jobs cgroups named by SLUID

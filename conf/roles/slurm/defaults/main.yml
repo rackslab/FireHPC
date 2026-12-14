@@ -28,6 +28,21 @@ slurm_gpus_models_map: {}
 # type. Ignored in Slurm emulator mode. Shard scheduling needs select/cons_tres
 # (Slurm's default when SelectType is unset).
 slurm_shards_per_gpu: {}
+# MIG layouts of fake GPUs, keyed by RacksDB node type id, as in
+# nvidia_fake_mig_layouts. Each item enables MIG on the GPU at index gpu on the
+# nodes of this type (GPUs indexes follow the order of the models, then their
+# count), with one GPU GRES per MIG instance typed by its profile (eg.
+# gpu:1g.10gb). Example:
+#
+#   slurm_mig_layouts:
+#     gpu-mig:
+#     - gpu: 0
+#       instances: [1g.10gb, 1g.10gb, 2g.20gb, 3g.40gb]
+#
+# As MIG instances are typed GPUs with topology, every other GPU model of the
+# node type needs a type and topology in slurm_gpus_models_map. Node types with
+# MIG cannot have shards. Ignored in Slurm emulator mode.
+slurm_mig_layouts: {}
 # Set CgroupJobIdPaths=yes in cgroup.conf on compute nodes, so cgroup/v2 names
 # job cgroups job_<id> instead of the job SLUID. Only applied when installed
 # Slurm is 26.05.2 or later, older versions do not know this parameter.

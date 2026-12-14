@@ -11,6 +11,11 @@
   ansible.builtin.set_fact:
     nvidia_fake_node_type: "{{ nvidia_fake_compute_nodes | selectattr('nodes', 'contains', ansible_facts['hostname']) | list | first | default({'gpus': {}}) }}"
 
+# Raises an error on invalid MIG layout, before anything is installed.
+- name: Describe fake GPUs of current compute node
+  ansible.builtin.set_fact:
+    nvidia_fake_gpus: "{{ nvidia_fake_node_type | fake_gpus_config(nvidia_fake_models_profiles, nvidia_fake_default_profile, nvidia_fake_mig_layouts, inventory_hostname) }}"
+
 - name: Deploy fake NVIDIA GPUs
   when: nvidia_fake_node_type['gpus'] | length > 0
   block:

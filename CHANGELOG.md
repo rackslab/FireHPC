@@ -39,6 +39,8 @@ and this project adheres to
   - Deploy fake NVIDIA GPUs without CEEMS with `nvidia_fake_enabled` (#69).
   - Disable fake DCGM exporter with `nvidia_fake_dcgm_enabled` (#69).
   - Add fake GPU profile for NVIDIA RTX PRO 6000 Blackwell (#73).
+  - Emulate NVIDIA MIG instances on fake GPUs with `nvidia_fake_mig_layouts`,
+    declared as Slurm GPU GRES typed by MIG profile (#75).
   - Scrape CEEMS and DCGM exporters with Prometheus when CEEMS is enabled,
     and load CEEMS recording rules for NVIDIA GPUs.
   - Support Slurm account coordinators with `slurm_coordinators` variable.
