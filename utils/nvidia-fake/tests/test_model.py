@@ -6,6 +6,8 @@
 
 import random
 
+import pytest
+
 from firehpc_nvidia_fake.model import UTIL_MAX, UTIL_MIN, GPUModel, JobProfile
 
 RATIOS = [
@@ -120,3 +122,53 @@ def test_new_job_new_profile(config):
     model.update("43", 1.0)
     assert model.profile is not first
     assert model.profile.job_id == "43"
+
+
+def test_mig_instances_independent(mig_config):
+    gpu = mig_config.gpus[0]
+    model = GPUModel(gpu, rng=random.Random(1))
+    now = 0.0
+    for _ in range(120):
+        model.update(["42", None, "43"], now)
+        now += 1.0
+    first, second, third = (model.values(load) for load in range(3))
+    for values, instance in zip((first, second, third), gpu.mig_instances):
+        assert values["fb_total"] == instance.memory_bytes
+        assert (
+            values["fb_used"] + values["fb_reserved"] + values["fb_free"]
+            == values["fb_total"]
+        )
+    assert second["util"] == 0.0
+    assert second["fb_used"] == 0.0
+    assert first["util"] > UTIL_MIN - 0.01
+    assert third["util"] > UTIL_MIN - 0.01
+    assert first["util"] != third["util"]
+    # Profiles are drawn from instance UUIDs.
+    assert (
+        model.loads[0].profile.util == JobProfile("42", gpu.mig_instances[0].uuid).util
+    )
+    # Board quantities are shared by all instances.
+    for key in ("power", "energy", "gpu_temp", "sm_clock"):
+        assert first[key] == second[key] == third[key]
+
+
+def test_mig_board_power_weighted(mig_config):
+    gpu = mig_config.gpus[0]
+    model = GPUModel(gpu, rng=random.Random(1))
+    now = 0.0
+    for _ in range(120):
+        model.update([None, None, "43"], now)
+        now += 1.0
+    util = model.loads[2].util
+    weight = 60.0 / (16 + 16 + 60)
+    assert model.util == pytest.approx(util * weight)
+    span = gpu.power_max_w - gpu.power_idle_w
+    assert model.values(2)["power"] == pytest.approx(
+        gpu.power_idle_w + span * 0.95 * util * weight
+    )
+
+
+def test_mig_jobs_count(mig_config):
+    model = GPUModel(mig_config.gpus[0])
+    with pytest.raises(ValueError):
+        model.update("42", 0.0)

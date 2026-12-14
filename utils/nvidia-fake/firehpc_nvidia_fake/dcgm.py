@@ -9,6 +9,11 @@
 Serves DCGM metrics of the fake GPUs in Prometheus text format on /metrics.
 GPUs allocated to Slurm jobs report activity, the other GPUs are idle.
 
+As dcgm-exporter, a GPU with MIG enabled gives one series per MIG instance,
+with GPU_I_PROFILE and GPU_I_ID labels. Instance quantities (utilization,
+profiling ratios, framebuffer) are those of the instance, board quantities
+(power, energy, temperatures, clocks) are those of the whole GPU.
+
 The exposition text is written directly instead of using prometheus_client,
 which appends _total to counter names: the real exporter emits counters such
 as DCGM_FI_DEV_TOTAL_ENERGY_CONSUMPTION without this suffix.
@@ -68,16 +73,27 @@ class Exporter:
             self.jobs = gpu_jobs(self.proc_root)
             self.jobs_time = now
 
-    def _labels(self, gpu):
+    def _labels(self, gpu, instance=None):
         labels = [
             ("gpu", str(gpu.index)),
             ("UUID", gpu.uuid),
             ("pci_bus_id", gpu.pci_bus_id),
             ("device", gpu.device),
             ("modelName", gpu.name),
-            (catalog.HOST_LABELS[self.flavor], self.hostname),
-            (catalog.DRIVER_LABELS[self.flavor], self.config.driver_version),
         ]
+        if instance is not None:
+            labels.extend(
+                [
+                    ("GPU_I_PROFILE", instance.profile),
+                    ("GPU_I_ID", str(instance.gpu_instance_id)),
+                ]
+            )
+        labels.extend(
+            [
+                (catalog.HOST_LABELS[self.flavor], self.hostname),
+                (catalog.DRIVER_LABELS[self.flavor], self.config.driver_version),
+            ]
+        )
         return ",".join(
             '{}="{}"'.format(key, escape_label(value)) for key, value in labels
         )
@@ -88,9 +104,15 @@ class Exporter:
             now = self.clock()
             self._refresh_jobs(now)
             values = []
+            slots = iter(self.config.slots)
             for model in self.models:
-                model.update(self.jobs.get(model.gpu.index), now)
-                values.append((self._labels(model.gpu), model.values()))
+                # Jobs are found by slot index, slots follow the GPUs order.
+                gpu_slots = [next(slots) for _ in model.loads]
+                model.update([self.jobs.get(slot.index) for slot in gpu_slots], now)
+                for load, slot in enumerate(gpu_slots):
+                    values.append(
+                        (self._labels(slot.gpu, slot.instance), model.values(load))
+                    )
         lines = []
         for name, scale, help, metric in self.metrics:
             lines.append("# HELP {} {}".format(name, help))
@@ -180,8 +202,13 @@ def main():
     exporter = Exporter(config, flavor=args.flavor, proc_root=args.proc)
     server = make_server(exporter, args.listen)
     sys.stderr.write(
-        "firehpc-dcgm-exporter: serving {} GPU(s) with {} flavor on {}:{}\n".format(
-            len(config.gpus), exporter.flavor, args.listen[0] or "*", args.listen[1]
+        "firehpc-dcgm-exporter: serving {} GPU(s), {} slot(s) with {} flavor on "
+        "{}:{}\n".format(
+            len(config.gpus),
+            len(config.slots),
+            exporter.flavor,
+            args.listen[0] or "*",
+            args.listen[1],
         )
     )
     try:

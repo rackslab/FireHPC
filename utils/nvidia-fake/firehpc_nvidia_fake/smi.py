@@ -12,7 +12,8 @@ Supported commands:
   exporter for GPU discovery (product name, brand, architecture, MIG and
   virtualization modes, UUID, minor number, PCI bus id in the gpu id
   attribute).
-- ``-L`` / ``--list-gpus``: one line per GPU.
+- ``-L`` / ``--list-gpus``: one line per GPU, followed by one line per MIG
+  device.
 - no argument: a short summary table.
 """
 
@@ -49,6 +50,30 @@ def _indent(element, level=0):
         element.tail = pad
 
 
+def _memory_element(parent, tag, total_mib):
+    memory = _sub(parent, tag)
+    _sub(memory, "total", "{} MiB".format(total_mib))
+    _sub(memory, "reserved", "0 MiB")
+    _sub(memory, "used", "0 MiB")
+    _sub(memory, "free", "{} MiB".format(total_mib))
+
+
+def _mig_device_element(parent, instance):
+    element = _sub(parent, "mig_device")
+    _sub(element, "index", instance.index)
+    _sub(element, "gpu_instance_id", instance.gpu_instance_id)
+    _sub(element, "compute_instance_id", instance.compute_instance_id)
+    attributes = _sub(element, "device_attributes")
+    shared = _sub(attributes, "shared")
+    _sub(shared, "multiprocessor_count", instance.sm_count)
+    _sub(shared, "copy_engine_count", 1)
+    _sub(shared, "encoder_count", 0)
+    _sub(shared, "decoder_count", 1)
+    _sub(shared, "ofa_count", 0)
+    _sub(shared, "jpg_count", 1)
+    _memory_element(element, "fb_memory_usage", instance.memory_mib)
+
+
 def _gpu_element(root, gpu):
     element = _sub(root, "gpu")
     element.set("id", gpu.pci_bus_id)
@@ -57,10 +82,16 @@ def _gpu_element(root, gpu):
     _sub(element, "product_architecture", gpu.architecture)
     _sub(element, "display_mode", "Disabled")
     _sub(element, "persistence_mode", "Enabled")
+    mig_mode = "Enabled" if gpu.mig_enabled else "Disabled"
     mig = _sub(element, "mig_mode")
-    _sub(mig, "current_mig", "Disabled")
-    _sub(mig, "pending_mig", "Disabled")
-    _sub(element, "mig_devices", "None")
+    _sub(mig, "current_mig", mig_mode)
+    _sub(mig, "pending_mig", mig_mode)
+    if gpu.mig_enabled:
+        devices = _sub(element, "mig_devices")
+        for instance in gpu.mig_instances:
+            _mig_device_element(devices, instance)
+    else:
+        _sub(element, "mig_devices", "None")
     _sub(element, "serial", "{:013d}".format(1650000000000 + gpu.index))
     _sub(element, "uuid", gpu.uuid)
     _sub(element, "minor_number", gpu.index)
@@ -73,11 +104,7 @@ def _gpu_element(root, gpu):
     _sub(pci, "pci_device", "00")
     _sub(pci, "pci_domain", "0000")
     _sub(pci, "pci_bus_id", gpu.pci_bus_id)
-    fb = _sub(element, "fb_memory_usage")
-    _sub(fb, "total", "{} MiB".format(gpu.memory_mib))
-    _sub(fb, "reserved", "0 MiB")
-    _sub(fb, "used", "0 MiB")
-    _sub(fb, "free", "{} MiB".format(gpu.memory_mib))
+    _memory_element(element, "fb_memory_usage", gpu.memory_mib)
     power = _sub(element, "gpu_power_readings")
     _sub(power, "current_power_limit", "{:.2f} W".format(gpu.power_max_w))
     _sub(power, "max_power_limit", "{:.2f} W".format(gpu.power_max_w))
@@ -99,10 +126,16 @@ def query_xml(config, now=None):
 
 def list_gpus(config):
     """Return the nvidia-smi -L output."""
-    return "".join(
-        "GPU {}: {} (UUID: {})\n".format(gpu.index, gpu.name, gpu.uuid)
-        for gpu in config.gpus
-    )
+    lines = []
+    for gpu in config.gpus:
+        lines.append("GPU {}: {} (UUID: {})\n".format(gpu.index, gpu.name, gpu.uuid))
+        for instance in gpu.mig_instances:
+            lines.append(
+                "  MIG {:<11} Device {:>2}: (UUID: {})\n".format(
+                    instance.profile, instance.index, instance.uuid
+                )
+            )
+    return "".join(lines)
 
 
 def summary(config):
@@ -125,6 +158,16 @@ def summary(config):
                 gpu.power_max_w,
             )
         )
+        for instance in gpu.mig_instances:
+            lines.append(
+                "     MIG {:<11} GI {:<3} CI {:<11} {:>8} MiB {:>6} SMs".format(
+                    instance.profile,
+                    instance.gpu_instance_id,
+                    instance.compute_instance_id,
+                    instance.memory_mib,
+                    instance.sm_count,
+                )
+            )
     if not config.gpus:
         lines.append("No devices were found")
     return "\n".join(lines) + "\n"

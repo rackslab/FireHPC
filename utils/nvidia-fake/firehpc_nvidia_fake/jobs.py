@@ -10,6 +10,9 @@ The CEEMS exporter reads SLURM_JOB_GPUS (falling back to SLURM_STEP_GPUS) in
 the environment of job processes. This module uses the same source, so that
 the GPUs reported busy by the fake DCGM exporter are the ones CEEMS assigns
 to jobs.
+
+Slurm indexes are slots: whole GPUs and MIG instances, in the order of
+Config.slots.
 """
 
 import os
@@ -42,7 +45,7 @@ def parse_gpus(value):
 
 
 def gpu_jobs(proc_root=DEFAULT_PROC_ROOT):
-    """Return a dict of GPU index to Slurm job ID for the GPUs in use."""
+    """Return a dict of slot index to Slurm job ID for the slots in use."""
     result = {}
     try:
         entries = os.listdir(proc_root)

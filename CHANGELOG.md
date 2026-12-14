@@ -47,6 +47,8 @@ and this project adheres to
 - utils: Add `firehpc-nvidia-fake` package with `firehpc-nvidia-smi` and
   `firehpc-dcgm-exporter` programs, to emulate NVIDIA GPUs on cluster nodes.
   DCGM metrics follow the Slurm jobs allocated to the GPUs.
+- utils: Report MIG instances in `firehpc-nvidia-smi` and
+  `firehpc-dcgm-exporter` (#75).
 - cli: Add `deploy --update-os-image` option to force download of base OS image
   when already present on host.
 - cli: Add `deploy --os-per-tag` option to deploy nodes with different OS in

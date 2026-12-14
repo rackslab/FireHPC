@@ -297,3 +297,91 @@ def test_http(config, tmp_path):
     finally:
         server.shutdown()
         server.server_close()
+
+
+def _mig_samples(text):
+    """Return {(metric, gpu, GPU_I_ID): (value, labels)}."""
+    samples = {}
+    for family in text_string_to_metric_families(text):
+        for sample in family.samples:
+            name = sample.name
+            if family.type == "counter" and name.endswith("_total"):
+                name = name[: -len("_total")]
+            key = (name, sample.labels["gpu"], sample.labels.get("GPU_I_ID"))
+            assert key not in samples, key
+            samples[key] = (sample.value, sample.labels)
+    return samples
+
+
+@pytest.mark.parametrize("flavor", list(EXPECTED))
+def test_mig_series_and_labels(mig_config, tmp_path, flavor):
+    _, host_label, driver_label = EXPECTED[flavor]
+    exporter, _ = _exporter(mig_config, tmp_path, flavor)
+    samples = _mig_samples(exporter.render())
+    names = {name for name, _, _ in samples}
+    # One series per slot for every metric.
+    assert len(samples) == len(names) * 5
+    gpu = mig_config.gpus[0]
+    _, labels = samples[("DCGM_FI_PROF_PCIE_TX_BYTES", "0", "2")]
+    assert labels == {
+        "gpu": "0",
+        "UUID": gpu.uuid,
+        "pci_bus_id": "00000000:10:00.0",
+        "device": "nvidia0",
+        "modelName": "NVIDIA H100 80GB HBM3",
+        "GPU_I_PROFILE": "3g.40gb",
+        "GPU_I_ID": "2",
+        host_label: "cn01",
+        driver_label: "570.86.15",
+    }
+    _, labels = samples[("DCGM_FI_PROF_PCIE_TX_BYTES", "1", None)]
+    assert "GPU_I_ID" not in labels
+
+
+def test_mig_jobs_on_instances(mig_config, tmp_path):
+    # Slots 0 and 2 are instances GI 7 and GI 2 of GPU 0, slot 3 is GPU 1.
+    exporter, clock = _exporter(
+        mig_config, tmp_path, "4.8.4", jobs={"42": "0", "43": "2", "44": "3"}
+    )
+    for _ in range(60):
+        exporter.render()
+        clock.now += 1.0
+    samples = _mig_samples(exporter.render())
+
+    def value(name, gpu, gi_id):
+        return samples[(name, gpu, gi_id)][0]
+
+    util = {
+        key: value("DCGM_FI_DEV_GPU_UTIL", *key)
+        for key in (("0", "7"), ("0", "8"), ("0", "2"), ("1", None), ("2", None))
+    }
+    assert util[("0", "7")] >= 39
+    assert util[("0", "2")] >= 39
+    assert util[("1", None)] >= 39
+    assert util[("0", "8")] == 0
+    assert util[("2", None)] == 0
+    # Two jobs on two instances of one GPU get distinct measurements.
+    for name in ("DCGM_FI_PROF_GR_ENGINE_ACTIVE", "DCGM_FI_DEV_FB_USED"):
+        assert value(name, "0", "7") != value(name, "0", "2"), name
+    # Instance memory capacity.
+    for gi_id, memory_mib in (("7", 9856), ("8", 9856), ("2", 40192)):
+        total = sum(
+            value(name, "0", gi_id)
+            for name in (
+                "DCGM_FI_DEV_FB_USED",
+                "DCGM_FI_DEV_FB_FREE",
+                "DCGM_FI_DEV_FB_RESERVED",
+            )
+        )
+        assert total == memory_mib
+    # Board power is the same on every instance.
+    power = {gi_id: value("DCGM_FI_DEV_POWER_USAGE", "0", gi_id) for gi_id in "782"}
+    assert len(set(power.values())) == 1
+    assert power["7"] > 70
+
+
+def test_mig_capacity_current(mig_config, tmp_path):
+    exporter, _ = _exporter(mig_config, tmp_path, "current")
+    samples = _mig_samples(exporter.render())
+    assert samples[("DCGM_FI_DEV_FB_CAPACITY_BYTES", "0", "2")][0] == 40192 * 2**20
+    assert samples[("DCGM_FI_DEV_FB_CAPACITY_BYTES", "1", None)][0] == 81559 * 2**20

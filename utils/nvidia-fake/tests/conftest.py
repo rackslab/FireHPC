@@ -34,6 +34,41 @@ def config_data():
     }
 
 
+def mig_instance_dict(gpu, gi_id, profile, memory_mib, sm_count):
+    return {
+        "gpu_instance_id": gi_id,
+        "compute_instance_id": 0,
+        "profile": profile,
+        "uuid": "MIG-00000000-0000-0000-{:04d}-{:012d}".format(gpu, gi_id),
+        "memory_mib": memory_mib,
+        "sm_count": sm_count,
+    }
+
+
+@pytest.fixture
+def mig_config_data(config_data):
+    """Mixed node: GPU 0 with 3 MIG instances (slots 0-2), GPU 1 and 2 whole
+    (slots 3 and 4)."""
+    config_data["gpus"][0]["mig_instances"] = [
+        mig_instance_dict(0, 7, "1g.10gb", 9856, 16),
+        mig_instance_dict(0, 8, "1g.10gb", 9856, 16),
+        mig_instance_dict(0, 2, "3g.40gb", 40192, 60),
+    ]
+    return config_data
+
+
+@pytest.fixture
+def mig_config(mig_config_data):
+    return parse_config(mig_config_data)
+
+
+@pytest.fixture
+def mig_config_file(tmp_path, mig_config_data):
+    path = tmp_path / "nvidia-fake.json"
+    path.write_text(json.dumps(mig_config_data))
+    return path
+
+
 @pytest.fixture
 def config(config_data):
     return parse_config(config_data)

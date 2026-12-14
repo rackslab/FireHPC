@@ -15,7 +15,8 @@ The subset of `nvidia-smi` used by monitoring tools:
 
 - `-q -x` / `--query --xml-format`: XML report of the GPUs, as parsed by the
   CEEMS exporter for GPU discovery.
-- `-L` / `--list-gpus`: one line per GPU with its UUID.
+- `-L` / `--list-gpus`: one line per GPU with its UUID, followed by one line
+  per MIG device.
 - No argument: a short summary table.
 
 It is not installed as `nvidia-smi`, so it never pretends to be a real driver.
@@ -33,6 +34,13 @@ GPUs allocated to Slurm jobs report activity: the exporter reads
 `/proc`, the same source as the CEEMS exporter. A busy GPU follows a random
 walk around a workload profile drawn from the job ID. A GPU without job decays
 smoothly to idle values.
+
+A GPU with MIG enabled gives one series per MIG instance, with `GPU_I_PROFILE`
+and `GPU_I_ID` labels, as dcgm-exporter. Each instance follows the job
+allocated to it, with its own utilization, profiling ratios and framebuffer.
+Power, energy, temperatures and clocks are those of the whole GPU, driven by
+the utilization of its instances weighted by their number of SMs, and repeated
+on every instance.
 
 Options:
 
@@ -82,18 +90,33 @@ Ansible role:
       "architecture": "Hopper",
       "memory_mib": 81559,
       "power_idle_w": 70,
-      "power_max_w": 700
+      "power_max_w": 700,
+      "mig_instances": [
+        {
+          "gpu_instance_id": 1,
+          "compute_instance_id": 0,
+          "profile": "3g.40gb",
+          "uuid": "MIG-1c5d0f0e-7a07-5b1c-9d4e-2b0a3c4d5e6f",
+          "memory_mib": 40192,
+          "sm_count": 60
+        }
+      ]
     }
   ]
 }
 ```
 
-GPU indexes must be `0..N-1` in order, matching the indexes of Slurm GPU GRES
-on the node.
+GPU indexes must be `0..N-1` in order. The optional `mig_instances` list
+enables MIG on the GPU. Slurm GPU GRES and CEEMS GPU indexes are slots: a GPU
+without MIG is one slot, a GPU with MIG gives one slot per instance, in the
+order of the GPUs and of their instances. The slot indexes must match the
+indexes of Slurm GPU GRES on the node.
 
 ## Limitations
 
-- MIG and vGPU are not emulated.
+- vGPU is not emulated.
+- MIG instances always have one compute instance, and their GPU instance IDs
+  are not checked against real placements.
 - GPU shards are not linked to jobs.
 - Error and health metrics (XID, row remapping, PCIe replays) are always 0.
 
