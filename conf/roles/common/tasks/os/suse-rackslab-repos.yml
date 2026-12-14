@@ -21,8 +21,8 @@
     - key: https://build.rackslab.io/devs/keyring.asc
       enabled: "{{ common_with_devs_repos }}"
 
-# Add hpck.it RPM packages repositories. Unlike other distributions, there is
-# no main derivative for openSUSE, only Slurm versions derivatives.
+# Add hpck.it RPM packages repositories. The main derivative provides
+# dependencies of Slurm packages (eg. libjwt).
 - name: Add HPCk.it rpm packages repository
   ansible.builtin.template:
     src: zypper-repo.j2
@@ -35,7 +35,7 @@
       baseurl: "https://hpck.it/rpm/opensuse{{ ansible_distribution_major_version }}/{{ item }}/$basearch/"
       priority: "{{ common_hpckit_priorities[item] | default(99) }}"
       gpgkey: https://hpck.it/keyring.asc
-  loop: "{{ common_hpckit_derivatives | reject('equalto', 'main') | list }}"
+  loop: "{{ common_hpckit_derivatives }}"
 
 # Add Rackslab pkgs RPM packages repositories
 - name: Add Rackslab pkgs rpm packages repository
