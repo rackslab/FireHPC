@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
     - firehpc/**
+    - etc/site/**
     - etc/vendor/**
     - lib/ansible/**
     - tests/**
@@ -14,6 +15,7 @@ on:
     - main
     paths:
     - firehpc/**
+    - etc/site/**
     - etc/vendor/**
     - lib/ansible/**
     - tests/**

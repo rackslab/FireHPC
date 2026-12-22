@@ -8,6 +8,7 @@ import unittest
 import argparse
 import os
 import copy
+import re
 import subprocess
 import sys
 import tempfile
@@ -412,6 +413,24 @@ class TestRuntimeSettings(unittest.TestCase):
         self.assertEqual(
             settings.os.requirements, Path("/usr/share/firehpc/os/requirements")
         )
+
+    def test_site_file(self):
+        """Check provided site configuration file is valid and declares all
+        parameters, commented with their default values."""
+        defaults = load_runtime_settings()
+        content = (VENDOR_PATH.parent / "site" / "firehpc.ini").read_text()
+        self.site.write_text(content)
+        load_runtime_settings()
+        self.site.write_text(re.sub(r"^#(?=\w)", "", content, flags=re.MULTILINE))
+        settings = load_runtime_settings()
+        for section in ("ansible", "os"):
+            for name, origin in getattr(settings, section)._origin.items():
+                with self.subTest(section=section, name=name):
+                    self.assertEqual(origin, f"site:ini:{self.site}")
+                    self.assertEqual(
+                        getattr(getattr(settings, section), name),
+                        getattr(getattr(defaults, section), name),
+                    )
 
     def test_unknown_section(self):
         self.assertSiteError("[fail]\npath = /opt\n", "Section fail .*")
