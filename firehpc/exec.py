@@ -12,6 +12,7 @@ from pathlib import Path
 
 from racksdb import RacksDB
 from racksdb.errors import RacksDBFormatError, RacksDBSchemaError
+from rfl.log import setup_logger
 
 from .version import get_version
 from .settings import (
@@ -30,7 +31,6 @@ from .hosts.remote import RemoteHost, relay
 from .errors import FireHPCRuntimeError
 from .os import OSDatabase
 from .load import load_clusters
-from .log import TTYFormatter
 from .dumpers import DumperFactory
 
 logger = logging.getLogger(__name__)
@@ -423,21 +423,9 @@ class FireHPCExec:
         return parser
 
     def _setup_logger(self):
-        if self.args.debug:
-            logging_level = logging.DEBUG
-        else:
-            logging_level = logging.INFO
-
-        root_logger = logging.getLogger()
-        root_logger.setLevel(logging_level)
-        handler = logging.StreamHandler()
-        handler.setLevel(logging_level)
-        formatter = TTYFormatter(self.args.debug)
-        handler.setFormatter(formatter)
-        if not self.args.show_libs_logs:
-            lib_filter = logging.Filter("firehpc")  # filter out all libs logs
-            handler.addFilter(lib_filter)
-        root_logger.addHandler(handler)
+        # Filter out all libs logs unless explicitly requested
+        flags = ["ALL"] if self.args.show_libs_logs else ["firehpc"]
+        setup_logger(debug=self.args.debug, log_flags=flags, debug_flags=flags)
 
     def _load_racksdb(self, settings: ClusterSettings):
         try:

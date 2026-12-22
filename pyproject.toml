@@ -20,6 +20,7 @@ dependencies = [
     "paramiko",
     "PyYAML",
     "RacksDB",
+    "RFL.log >= 1.6.0",
 ]
 classifiers = [
     "Development Status :: 5 - Production/Stable",

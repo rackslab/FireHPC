@@ -6,6 +6,7 @@
 
 import contextlib
 import io
+import logging
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,6 +16,60 @@ from firehpc.errors import FireHPCRuntimeError
 from firehpc.cluster import clusters_list
 from firehpc.exec import MIN_USERS, FireHPCExec
 from firehpc.state import ClusterState, UserState
+
+
+class TestSetupLogger(unittest.TestCase):
+    def setUp(self):
+        root = logging.getLogger()
+        self.addCleanup(root.setLevel, root.level)
+        self.addCleanup(setattr, root, "handlers", root.handlers)
+        root.handlers = []
+
+    def logs(self, *args):
+        """Return the messages logged on stderr with the given CLI arguments."""
+        cli = FireHPCExec.__new__(FireHPCExec)
+        cli.args = cli._parser().parse_args([*args, "list"])
+        logging.getLogger().handlers = []
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            cli._setup_logger()
+            for name in ("firehpc.test", "otherlib.test"):
+                logging.getLogger(name).info("%s info", name)
+                logging.getLogger(name).debug("%s debug", name)
+        return [
+            message
+            for message in (
+                "firehpc.test info",
+                "firehpc.test debug",
+                "otherlib.test info",
+                "otherlib.test debug",
+            )
+            if message in stderr.getvalue()
+        ]
+
+    def test_default(self):
+        self.assertEqual(self.logs(), ["firehpc.test info"])
+
+    def test_debug(self):
+        self.assertEqual(
+            self.logs("--debug"), ["firehpc.test info", "firehpc.test debug"]
+        )
+
+    def test_show_libs_logs(self):
+        self.assertEqual(
+            self.logs("--show-libs-logs"), ["firehpc.test info", "otherlib.test info"]
+        )
+
+    def test_show_libs_logs_debug(self):
+        self.assertEqual(
+            self.logs("--debug", "--show-libs-logs"),
+            [
+                "firehpc.test info",
+                "firehpc.test debug",
+                "otherlib.test info",
+                "otherlib.test debug",
+            ],
+        )
 
 
 class TestArgs(unittest.TestCase):
