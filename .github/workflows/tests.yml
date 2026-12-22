@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
     - firehpc/**
+    - etc/vendor/**
     - lib/ansible/**
     - tests/**
     - pyproject.toml
@@ -13,6 +14,7 @@ on:
     - main
     paths:
     - firehpc/**
+    - etc/vendor/**
     - lib/ansible/**
     - tests/**
     - pyproject.toml

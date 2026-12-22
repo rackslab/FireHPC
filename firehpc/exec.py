@@ -16,10 +16,10 @@ from rfl.log import setup_logger
 
 from .version import get_version
 from .settings import (
-    RuntimeSettings,
     ClusterSettings,
-    UserPreferences,
     explicit_remote,
+    load_runtime_settings,
+    load_user_preferences,
     resolve_remote,
 )
 from .state import default_state_dir, UserState, ClusterState
@@ -73,9 +73,9 @@ class FireHPCExec:
         self.args = parser.parse_args()
         self._setup_logger()
         try:
-            self.preferences = UserPreferences()
-            RemoteHost.agent_command = self.preferences.remote_agent
-            self.runtime_settings = RuntimeSettings()
+            self.preferences = load_user_preferences()
+            RemoteHost.agent_command = self.preferences.remote.agent
+            self.runtime_settings = load_runtime_settings()
             self.user_state = UserState(self.args.state)
             self.args.func()
         except FireHPCRuntimeError as e:

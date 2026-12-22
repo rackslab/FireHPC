@@ -155,7 +155,7 @@ class TestDeployState(unittest.TestCase):
             ["--remote", "server", "deploy", "--os", "debian13", "--cluster", "hpc"]
         )
         self.cli.user_state = UserState(Path(self.tmpdir.name))
-        self.cli.preferences = mock.Mock(remote_host=None)
+        self.cli.preferences = mock.Mock(**{"remote.host": None})
         self.cli.runtime_settings = mock.Mock()
         os_db = mock.patch("firehpc.exec.OSDatabase").start().return_value
         os_db.supported.return_value = True
@@ -246,7 +246,7 @@ class TestClean(unittest.TestCase):
         cli = FireHPCExec.__new__(FireHPCExec)
         cli.args = cli._parser().parse_args(["clean", "--cluster", "hpc", *args])
         cli.user_state = self.user_state
-        cli.preferences = mock.Mock(remote_host=None)
+        cli.preferences = mock.Mock(**{"remote.host": None})
         cli.runtime_settings = mock.Mock()
         clean = mock.patch("firehpc.exec.EmulatedCluster.clean").start()
         clean_secrets = mock.patch("firehpc.exec.EmulatedCluster.clean_secrets").start()

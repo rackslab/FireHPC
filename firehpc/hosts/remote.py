@@ -21,7 +21,6 @@ import paramiko
 
 from . import Host
 from ..errors import FireHPCRuntimeError
-from ..settings import UserPreferences
 
 if t.TYPE_CHECKING:
     from ..agent.client import AgentProvider, AgentSession
@@ -120,8 +119,8 @@ class RemoteHost(Host):
     """Remote host reached through SSH, with parameters from destination and user
     OpenSSH client configuration file."""
 
-    # Command to start firehpc-agent on remote hosts
-    agent_command = UserPreferences.DEFAULT_AGENT
+    # Command to start firehpc-agent on remote hosts, set with user preferences
+    agent_command: str
 
     def __init__(self, destination: str, ssh_config_path: t.Optional[Path] = None):
         self.remote = destination

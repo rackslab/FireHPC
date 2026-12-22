@@ -1,0 +1,14 @@
+# Definition of FireHPC user preferences. Values can be overridden in user
+# preferences file ~/.config/firehpc/firehpc.ini.
+
+remote:
+  host:
+    type: str
+    doc: |
+      Remote host where new clusters are deployed. When not defined, clusters are
+      deployed on local host.
+    ex: user@server
+  agent:
+    type: str
+    default: firehpc-agent
+    doc: Command to start firehpc-agent on remote hosts

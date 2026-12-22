@@ -1,0 +1,22 @@
+# Definition of FireHPC settings. Values can be overridden in site configuration
+# file /etc/firehpc/firehpc.ini.
+
+ansible:
+  path:
+    type: path
+    default: /usr/share/firehpc/conf
+    doc: Path to Ansible configuration
+  args:
+    type: str
+    default: --diff
+    doc: Additional arguments for Ansible
+os:
+  db:
+    type: path
+    default: /usr/share/firehpc/os/db.yml
+    doc: Path to OS database
+  requirements:
+    type: path
+    default: /usr/share/firehpc/os/requirements
+    doc: |
+      Path to directory with Python requirements files of deployment environments

@@ -79,6 +79,9 @@ and this project adheres to
 
 ### Changed
 - core: Manage logs with RFL.log (#35).
+- core: Manage settings with RFL.settings (#4).
+- pkgs: Replace vendor `firehpc.ini` by `firehpc.yml` and `preferences.yml`
+  settings definitions.
 - core: OS database declares deployment environments in `environments` list,
   ordered by compatibility, and OS in `os` mapping.
 - conf: Do not deploy Slurm, RacksDB and ClusterShell on nodes outside admin,

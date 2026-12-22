@@ -8,19 +8,25 @@ import unittest
 import argparse
 import os
 import copy
+import subprocess
+import sys
 import tempfile
 from unittest import mock
 from pathlib import Path
 
+from firehpc.errors import FireHPCRuntimeError
 from firehpc.settings import (
     ClusterSettings,
     ClusterRacksDBSettings,
-    UserPreferences,
     REMOTE_ENV_VAR,
     default_preferences_path,
     explicit_remote,
+    load_runtime_settings,
+    load_user_preferences,
     resolve_remote,
 )
+
+VENDOR_PATH = Path(__file__).parent.parent / "etc" / "vendor"
 
 BASE_SETTINGS = {
     "os": "debian12",
@@ -361,8 +367,80 @@ class TestClusterSettingsContainersOS(unittest.TestCase):
         self.assertEqual(settings.container_os("admin"), "debian12")
 
 
+class TestRuntimeSettings(unittest.TestCase):
+    def setUp(self):
+        tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmpdir.cleanup)
+        self.site = Path(tmpdir.name) / "firehpc.ini"
+        self.patch("SETTINGS_DEFINITION", VENDOR_PATH / "firehpc.yml")
+        self.patch("SITE_SETTINGS", self.site)
+
+    def patch(self, name, value):
+        patcher = mock.patch(f"firehpc.settings.{name}", value)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def assertSiteError(self, content, regex):
+        self.site.write_text(content)
+        with self.assertRaisesRegex(
+            FireHPCRuntimeError,
+            f"^Unable to load configuration file {self.site}: {regex}",
+        ):
+            load_runtime_settings()
+
+    def test_import_alone(self):
+        """Check module can be imported in a new interpreter, without the modules
+        already loaded by tests runner."""
+        subprocess.run([sys.executable, "-c", "import firehpc.settings"], check=True)
+
+    def test_defaults(self):
+        settings = load_runtime_settings()
+        self.assertEqual(settings.ansible.path, Path("/usr/share/firehpc/conf"))
+        self.assertEqual(settings.ansible.args, "--diff")
+        self.assertEqual(settings.os.db, Path("/usr/share/firehpc/os/db.yml"))
+        self.assertEqual(
+            settings.os.requirements, Path("/usr/share/firehpc/os/requirements")
+        )
+
+    def test_site_override(self):
+        self.site.write_text("[ansible]\npath = /opt/conf\n\n[os]\ndb = /opt/db.yml\n")
+        settings = load_runtime_settings()
+        self.assertEqual(settings.ansible.path, Path("/opt/conf"))
+        self.assertEqual(settings.os.db, Path("/opt/db.yml"))
+        # Other parameters keep their default values
+        self.assertEqual(settings.ansible.args, "--diff")
+        self.assertEqual(
+            settings.os.requirements, Path("/usr/share/firehpc/os/requirements")
+        )
+
+    def test_unknown_section(self):
+        self.assertSiteError("[fail]\npath = /opt\n", "Section fail .*")
+
+    def test_unknown_parameter(self):
+        self.assertSiteError("[os]\nfail = /opt\n", "Parameter fail .*")
+
+    def test_malformed(self):
+        self.assertSiteError("path = /opt\n", "File contains no section headers.*")
+
+    def test_bad_interpolation(self):
+        self.assertSiteError("[os]\ndb = ${fail}/db.yml\n", "Bad value substitution.*")
+
+    def test_missing_definition(self):
+        self.patch("SETTINGS_DEFINITION", Path("/nonexistent/firehpc.yml"))
+        with self.assertRaisesRegex(
+            FireHPCRuntimeError,
+            "^Unable to load settings definition /nonexistent/firehpc.yml: .*",
+        ):
+            load_runtime_settings()
+
+
 class TestUserPreferences(unittest.TestCase):
     def setUp(self):
+        patcher = mock.patch(
+            "firehpc.settings.PREFERENCES_DEFINITION", VENDOR_PATH / "preferences.yml"
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.tmpdir = tempfile.TemporaryDirectory()
         self.path = Path(self.tmpdir.name) / "firehpc" / "firehpc.ini"
 
@@ -378,24 +456,35 @@ class TestUserPreferences(unittest.TestCase):
             self.assertEqual(default_preferences_path(), self.path)
 
     def test_missing_file(self):
-        preferences = UserPreferences(self.path)
-        self.assertIsNone(preferences.remote_host)
-        self.assertEqual(preferences.remote_agent, "firehpc-agent")
+        preferences = load_user_preferences(self.path)
+        self.assertIsNone(preferences.remote.host)
+        self.assertEqual(preferences.remote.agent, "firehpc-agent")
 
     def test_remote(self):
         self.write("[remote]\nhost = user@server\nagent = /opt/bin/firehpc-agent\n")
-        preferences = UserPreferences(self.path)
-        self.assertEqual(preferences.remote_host, "user@server")
-        self.assertEqual(preferences.remote_agent, "/opt/bin/firehpc-agent")
+        preferences = load_user_preferences(self.path)
+        self.assertEqual(preferences.remote.host, "user@server")
+        self.assertEqual(preferences.remote.agent, "/opt/bin/firehpc-agent")
 
     def test_empty_host(self):
         self.write("[remote]\nhost =\n")
-        self.assertIsNone(UserPreferences(self.path).remote_host)
+        preferences = load_user_preferences(self.path)
+        args = argparse.Namespace(remote=None, local=False)
+        with mock.patch.dict(os.environ, clear=True):
+            self.assertIsNone(resolve_remote(args, preferences))
+
+    def test_unknown_parameter(self):
+        self.write("[remote]\nhosts = user@server\n")
+        with self.assertRaisesRegex(
+            FireHPCRuntimeError,
+            f"^Unable to load configuration file {self.path}: Parameter hosts .*",
+        ):
+            load_user_preferences(self.path)
 
 
 class TestResolveRemote(unittest.TestCase):
     def setUp(self):
-        self.preferences = mock.Mock(remote_host="prefs")
+        self.preferences = mock.Mock(**{"remote.host": "prefs"})
 
     def args(self, remote=None, local=False):
         return argparse.Namespace(remote=remote, local=local)
@@ -422,6 +511,6 @@ class TestResolveRemote(unittest.TestCase):
             self.assertIsNone(resolve_remote(self.args(local=True), self.preferences))
 
     def test_nothing(self):
-        self.preferences.remote_host = None
+        self.preferences.remote.host = None
         with mock.patch.dict(os.environ, clear=True):
             self.assertIsNone(resolve_remote(self.args(), self.preferences))

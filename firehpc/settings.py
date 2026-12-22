@@ -11,45 +11,22 @@ import os
 from pathlib import Path
 import typing as t
 
+# RFL.settings uses urllib.parse without importing this submodule, see:
+# https://github.com/rackslab/RFL/issues/121
+import urllib.parse  # noqa: F401
+
+from rfl.settings import RuntimeSettings
+from rfl.settings.errors import SettingsError
+
+from .errors import FireHPCRuntimeError
+
 logger = logging.getLogger(__name__)
 
-
-class RuntimeSettingsAnsible:
-    SECTION = "ansible"
-
-    def __init__(self, config):
-        self.path = Path(config.get(self.SECTION, "path"))
-        self.args = config.get(self.SECTION, "args")
-
-
-class RuntimeSettingsOS:
-    SECTION = "os"
-
-    def __init__(self, config):
-        self.db = Path(config.get(self.SECTION, "db"))
-        self.requirements = Path(config.get(self.SECTION, "requirements"))
-
-
-class RuntimeSettings:
-    """Settings from configuration files."""
-
-    VENDOR_PATH = Path("/usr/share/firehpc/firehpc.ini")
-    SITE_PATH = Path("/etc/firehpc/firehpc.ini")
-
-    def __init__(self):
-        _config = configparser.ConfigParser(
-            interpolation=configparser.ExtendedInterpolation()
-        )
-        # read vendor configuration file and override with site specific
-        # configuration file
-        logger.debug("Loading vendor configuration file %s", self.VENDOR_PATH)
-        _config.read_file(open(self.VENDOR_PATH))
-        if self.SITE_PATH.exists():
-            logger.debug("Loading site specific configuration file %s", self.SITE_PATH)
-            _config.read_file(open(self.SITE_PATH))
-
-        self.ansible = RuntimeSettingsAnsible(_config)
-        self.os = RuntimeSettingsOS(_config)
+# Definitions of settings, with their default values
+SETTINGS_DEFINITION = Path("/usr/share/firehpc/firehpc.yml")
+PREFERENCES_DEFINITION = Path("/usr/share/firehpc/preferences.yml")
+# Optional site specific configuration file
+SITE_SETTINGS = Path("/etc/firehpc/firehpc.ini")
 
 
 def default_preferences_path() -> Path:
@@ -62,26 +39,36 @@ def default_preferences_path() -> Path:
     )
 
 
-class UserPreferences:
-    """User preferences from optional user configuration file."""
+def _load_settings(definition: Path, path: Path) -> RuntimeSettings:
+    """Load settings definition, overridden by optional INI file."""
+    logger.debug("Loading settings definition file %s", definition)
+    try:
+        settings = RuntimeSettings.yaml_definition(definition)
+    except SettingsError as err:
+        raise FireHPCRuntimeError(
+            f"Unable to load settings definition {definition}: {err}"
+        ) from err
+    if path.exists():
+        logger.debug("Loading configuration file %s", path)
+        try:
+            settings.override_ini(path)
+        # Interpolation errors are not converted by RFL.settings, see:
+        # https://github.com/rackslab/RFL/issues/122
+        except (SettingsError, configparser.Error) as err:
+            raise FireHPCRuntimeError(
+                f"Unable to load configuration file {path}: {err}"
+            ) from err
+    return settings
 
-    DEFAULT_AGENT = "firehpc-agent"
 
-    def __init__(self, path: t.Optional[Path] = None):
-        if path is None:
-            path = default_preferences_path()
-        self.path = path
-        _config = configparser.ConfigParser()
-        if self.path.exists():
-            logger.debug("Loading user preferences file %s", self.path)
-            with open(self.path) as fh:
-                _config.read_file(fh)
-        self.remote_host: t.Optional[str] = (
-            _config.get("remote", "host", fallback=None) or None
-        )
-        self.remote_agent: str = _config.get(
-            "remote", "agent", fallback=self.DEFAULT_AGENT
-        )
+def load_runtime_settings() -> RuntimeSettings:
+    """Return settings overridden by optional site specific configuration file."""
+    return _load_settings(SETTINGS_DEFINITION, SITE_SETTINGS)
+
+
+def load_user_preferences(path: t.Optional[Path] = None) -> RuntimeSettings:
+    """Return user preferences from optional user configuration file."""
+    return _load_settings(PREFERENCES_DEFINITION, path or default_preferences_path())
 
 
 REMOTE_ENV_VAR = "FIREHPC_REMOTE"
@@ -98,13 +85,13 @@ def explicit_remote(args) -> t.Optional[str]:
     return os.getenv(REMOTE_ENV_VAR)
 
 
-def resolve_remote(args, preferences: UserPreferences) -> t.Optional[str]:
+def resolve_remote(args, preferences: RuntimeSettings) -> t.Optional[str]:
     """Return the remote host to use for new clusters, with the following
     precedence: command line arguments, environment variable, user preferences.
     Returns None when local host must be used."""
     remote = explicit_remote(args)
     if remote is None:
-        remote = preferences.remote_host
+        remote = preferences.remote.host
     return remote or None
 
 

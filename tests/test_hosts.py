@@ -103,6 +103,7 @@ class TestRemoteHost(unittest.TestCase):
         ).start()
         self.addCleanup(mock.patch.stopall)
         self.host = RemoteHost("john@server", Path("/nonexistent"))
+        self.host.agent_command = "firehpc-agent"
 
     def test_attributes(self):
         self.assertTrue(self.host.is_remote)
