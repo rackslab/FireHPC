@@ -52,7 +52,7 @@ class TestRemoteHostConfig(unittest.TestCase):
         self.tmpdir.cleanup()
 
     def test_ssh_config(self):
-        connection = RemoteHost("myserver", self.config)
+        connection = RemoteHost("myserver", "firehpc-agent", self.config)
         self.assertEqual(connection.hostname, "server.example.org")
         self.assertEqual(connection.user, "john")
         self.assertEqual(connection.port, 2222)
@@ -60,13 +60,15 @@ class TestRemoteHostConfig(unittest.TestCase):
         self.assertIsNone(connection.proxy_command)
 
     def test_destination_over_ssh_config(self):
-        connection = RemoteHost("alice@myserver:22", self.config)
+        connection = RemoteHost("alice@myserver:22", "firehpc-agent", self.config)
         self.assertEqual(connection.hostname, "server.example.org")
         self.assertEqual(connection.user, "alice")
         self.assertEqual(connection.port, 22)
 
     def test_without_ssh_config(self):
-        connection = RemoteHost("other", Path(self.tmpdir.name) / "missing")
+        connection = RemoteHost(
+            "other", "firehpc-agent", Path(self.tmpdir.name) / "missing"
+        )
         self.assertEqual(connection.hostname, "other")
         self.assertIsNone(connection.user)
         self.assertEqual(connection.port, 22)
@@ -102,8 +104,9 @@ class TestRemoteHost(unittest.TestCase):
             "firehpc.hosts.remote.firehpc_command", return_value="/usr/bin/firehpc"
         ).start()
         self.addCleanup(mock.patch.stopall)
-        self.host = RemoteHost("john@server", Path("/nonexistent"))
-        self.host.agent_command = "firehpc-agent"
+        self.host = RemoteHost(
+            "john@server", "/opt/firehpc-agent", Path("/nonexistent")
+        )
 
     def test_attributes(self):
         self.assertTrue(self.host.is_remote)
@@ -133,11 +136,12 @@ class TestRemoteHost(unittest.TestCase):
         session = mock.Mock()
         with mock.patch(
             "firehpc.agent.client.AgentSession.start", return_value=session
-        ):
+        ) as start:
             provider = self.host.provider("nspawn", "hpc")
             provider.running()
             # agent session is shared by providers
             self.host.provider("nspawn", "other")
+        start.assert_called_once_with(self.host, "/opt/firehpc-agent")
         session.call.assert_called_once_with("nspawn", "hpc", "running", {})
         self.assertIs(self.host.session, session)
 
@@ -147,7 +151,12 @@ class TestGetHost(unittest.TestCase):
         self.addCleanup(close_hosts)
 
     def test_cache(self):
-        self.assertIs(get_host("server"), get_host("server"))
-        self.assertIs(get_host(""), get_host(None))
-        self.assertIsInstance(get_host(None), LocalHost)
-        self.assertIsInstance(get_host("server"), RemoteHost)
+        agent = "firehpc-agent"
+        self.assertIs(get_host("server", agent), get_host("server", agent))
+        self.assertIs(get_host("", agent), get_host(None, agent))
+        self.assertIsInstance(get_host(None, agent), LocalHost)
+        self.assertIsInstance(get_host("server", agent), RemoteHost)
+
+    def test_agent_command(self):
+        host = get_host("server", "/opt/firehpc-agent")
+        self.assertEqual(host.agent_command, "/opt/firehpc-agent")

@@ -15,6 +15,8 @@ from unittest import mock
 from firehpc.errors import FireHPCRuntimeError
 from firehpc.cluster import clusters_list
 from firehpc.exec import MIN_USERS, FireHPCExec
+from firehpc.hosts import close_hosts
+from firehpc.settings import REMOTE_ENV_VAR, ClusterSettings
 from firehpc.state import ClusterState, UserState
 
 
@@ -150,6 +152,7 @@ class TestDeployState(unittest.TestCase):
     def setUp(self):
         self.tmpdir = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmpdir.cleanup)
+        self.addCleanup(close_hosts)
         self.cli = FireHPCExec.__new__(FireHPCExec)
         self.cli.args = self.cli._parser().parse_args(
             ["--remote", "server", "deploy", "--os", "debian13", "--cluster", "hpc"]
@@ -252,6 +255,60 @@ class TestClean(unittest.TestCase):
         clean_secrets = mock.patch("firehpc.exec.EmulatedCluster.clean_secrets").start()
         cli._execute_clean()
         return clean, clean_secrets
+
+    def test_agent_command_from_preferences(self):
+        cli = FireHPCExec.__new__(FireHPCExec)
+        cli.args = cli._parser().parse_args(["status", "--cluster", "hpc"])
+        cli.user_state = self.user_state
+        cli.preferences = mock.Mock(**{"remote.agent": "/opt/firehpc-agent"})
+        cli.runtime_settings = mock.Mock()
+        state = ClusterState(self.user_state, "hpc")
+        state.create()
+        state.save(
+            ClusterSettings.from_values(
+                "debian13", "ansible-latest", False, remote="server"
+            )
+        )
+        self.addCleanup(close_hosts)
+        with mock.patch.dict("os.environ", {REMOTE_ENV_VAR: "server"}):
+            host = cli._load_cluster("hpc").host
+        self.assertEqual(host.remote, "server")
+        self.assertEqual(host.agent_command, "/opt/firehpc-agent")
+
+    def test_clean_without_settings_on_requested_host(self):
+        self.addCleanup(close_hosts)
+        clusters = []
+        mock.patch(
+            "firehpc.exec.EmulatedCluster.__init__",
+            autospec=True,
+            side_effect=lambda *args: clusters.append(args),
+        ).start()
+        with mock.patch.dict("os.environ", {REMOTE_ENV_VAR: "server"}):
+            self.execute_clean([])
+        self.assertEqual(clusters[0][4].remote, "server")
+
+    def test_load_on_clusters_hosts(self):
+        self.addCleanup(close_hosts)
+        cli = FireHPCExec.__new__(FireHPCExec)
+        cli.args = cli._parser().parse_args(["load", "local", "distant"])
+        cli.user_state = self.user_state
+        cli.preferences = mock.Mock()
+        cli.runtime_settings = mock.Mock()
+        for name, remote in (("local", None), ("distant", "server")):
+            state = ClusterState(self.user_state, name)
+            state.create()
+            state.save(
+                ClusterSettings.from_values(
+                    "debian13", "ansible-latest", False, remote=remote
+                )
+            )
+        load_clusters = mock.patch("firehpc.exec.load_clusters").start()
+        cli._execute_load()
+        clusters = load_clusters.call_args.args[0]
+        self.assertEqual(
+            [(cluster.name, cluster.host.remote) for cluster in clusters],
+            [("local", None), ("distant", "server")],
+        )
 
     def test_clean_keeps_secrets_by_default(self):
         clean, clean_secrets = self.execute_clean([])

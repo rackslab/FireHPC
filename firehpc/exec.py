@@ -8,6 +8,7 @@ import argparse
 import logging
 import shlex
 import sys
+import typing as t
 from pathlib import Path
 
 from racksdb import RacksDB
@@ -26,7 +27,7 @@ from .state import default_state_dir, UserState, ClusterState
 from .cluster import EmulatedCluster, clusters_list
 from .environments import bootstrap
 from .ssh import SSHClient
-from .hosts import get_host
+from .hosts import Host, get_host
 from .hosts.remote import RemoteHost, relay
 from .errors import FireHPCRuntimeError
 from .os import OSDatabase
@@ -74,7 +75,6 @@ class FireHPCExec:
         self._setup_logger()
         try:
             self.preferences = load_user_preferences()
-            RemoteHost.agent_command = self.preferences.remote.agent
             self.runtime_settings = load_runtime_settings()
             self.user_state = UserState(self.args.state)
             self.args.func()
@@ -434,13 +434,23 @@ class FireHPCExec:
             logger.critical("Unable to load RacksDB database: %s", err)
             sys.exit(1)
 
+    def _host(self, remote: t.Optional[str]) -> Host:
+        """Return the given remote host, or local host when remote is None."""
+        return get_host(remote, self.preferences.remote.agent)
+
     def _load_cluster(self, name: str) -> EmulatedCluster:
         """Load cluster settings from state and return emulated cluster. Fail if a
         remote host is explicitly requested and differs from the cluster's host."""
         state = ClusterState(self.user_state, name)
         cluster_settings = state.load()
         self._check_remote(name, cluster_settings.remote)
-        return EmulatedCluster(self.runtime_settings, name, state, cluster_settings)
+        return EmulatedCluster(
+            self.runtime_settings,
+            name,
+            state,
+            self._host(cluster_settings.remote),
+            cluster_settings,
+        )
 
     def _check_remote(self, name: str, remote) -> None:
         requested = explicit_remote(self.args)
@@ -514,7 +524,11 @@ class FireHPCExec:
 
         # Initialize cluster
         cluster = EmulatedCluster(
-            self.runtime_settings, self.args.cluster, state, cluster_settings
+            self.runtime_settings,
+            self.args.cluster,
+            state,
+            self._host(remote),
+            cluster_settings,
         )
 
         # Select OS of containers, saved in cluster settings
@@ -539,6 +553,7 @@ class FireHPCExec:
                 self.runtime_settings,
                 self.args.users_from,
                 users_cluster_state,
+                self._host(remote),
                 users_cluster_state.load(),
             ).users_directory
 
@@ -609,7 +624,7 @@ class FireHPCExec:
                 self.runtime_settings,
                 self.args.cluster,
                 state,
-                remote=resolve_remote(self.args, self.preferences),
+                self._host(resolve_remote(self.args, self.preferences)),
             )
         cluster.clean()
         if self.args.all:
@@ -642,12 +657,20 @@ class FireHPCExec:
             print(f"{name} ({remote})" if remote else name)
 
     def _execute_load(self):
-        load_clusters(
-            self.runtime_settings,
-            self.args.clusters,
-            self.user_state,
-            self.args.time_off_factor,
-        )
+        clusters = []
+        for name in self.args.clusters:
+            state = ClusterState(self.user_state, name)
+            cluster_settings = state.load()
+            clusters.append(
+                EmulatedCluster(
+                    self.runtime_settings,
+                    name,
+                    state,
+                    self._host(cluster_settings.remote),
+                    cluster_settings,
+                )
+            )
+        load_clusters(clusters, self.args.time_off_factor)
 
     def _execute_update(self):
         # Load cluster settings
@@ -661,7 +684,7 @@ class FireHPCExec:
         remote = resolve_remote(self.args, self.preferences)
         if remote is None:
             raise FireHPCRuntimeError("Remote host must be defined for this command")
-        return get_host(remote)
+        return self._host(remote)
 
     def _execute_remote_proxy(self):
         channel = self._remote_host().open_tcp(self.args.host, self.args.port)

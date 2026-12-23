@@ -67,10 +67,11 @@ class Host(abc.ABC):
 _hosts: dict[t.Optional[str], Host] = {}
 
 
-def get_host(remote: t.Optional[str] = None) -> Host:
+def get_host(remote: t.Optional[str], agent_command: str) -> Host:
     """Return the host for the given remote destination, or the local host when
-    remote is None or empty. Hosts are cached so that connections to remote hosts
-    are shared."""
+    remote is None or empty. The agent command is used to start firehpc-agent on
+    remote hosts. Hosts are cached by remote destination so that connections to
+    remote hosts are shared."""
     remote = remote or None
     if remote not in _hosts:
         if remote is None:
@@ -80,7 +81,7 @@ def get_host(remote: t.Optional[str] = None) -> Host:
         else:
             from .remote import RemoteHost
 
-            _hosts[remote] = RemoteHost(remote)
+            _hosts[remote] = RemoteHost(remote, agent_command)
     return _hosts[remote]
 
 

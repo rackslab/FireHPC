@@ -185,16 +185,19 @@ class TestDeploy(unittest.TestCase):
         mock.patch.object(
             EmulatedCluster, "provider", new_callable=mock.PropertyMock
         ).start().return_value = self.provider
-        mock.patch.object(
-            EmulatedCluster, "host", new_callable=mock.PropertyMock
-        ).start().return_value.is_remote = False
         self.addCleanup(mock.patch.stopall)
         self.os_db = mock.Mock()
         self.os_db.url.side_effect = lambda _os: f"https://images/node-{_os}_1.raw.xz"
         self.db = SimpleNamespace(infrastructures={"hpc": INFRASTRUCTURE})
 
     def cluster(self):
-        return EmulatedCluster(mock.Mock(), "hpc", mock.Mock(), settings())
+        return EmulatedCluster(
+            mock.Mock(),
+            "hpc",
+            mock.Mock(),
+            mock.Mock(is_remote=False),
+            settings(),
+        )
 
     def test_select_os(self):
         cluster = self.cluster()

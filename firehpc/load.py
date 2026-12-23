@@ -15,9 +15,7 @@ import threading
 from collections import namedtuple
 from datetime import datetime
 
-from .settings import RuntimeSettings
 from .cluster import EmulatedCluster
-from .state import UserState, ClusterState
 from .ssh import SSHClient
 from .errors import FireHPCRuntimeError
 
@@ -142,23 +140,12 @@ def _partition_gpu_totals(
     return gpus_total, max_untyped, max_typed
 
 
-def load_clusters(
-    settings: RuntimeSettings,
-    clusters: List[str],
-    user_state: UserState,
-    time_off_factor: int,
-):
+def load_clusters(clusters: List[EmulatedCluster], time_off_factor: int):
     loaders = []
     threads = []
     try:
-        for _cluster in clusters:
-            cluster_state = ClusterState(user_state, _cluster)
-            loader = ClusterJobsLoader(
-                EmulatedCluster(
-                    settings, _cluster, cluster_state, cluster_state.load()
-                ),
-                time_off_factor,
-            )
+        for cluster in clusters:
+            loader = ClusterJobsLoader(cluster, time_off_factor)
             thread = threading.Thread(target=loader.run)
             loaders.append(loader)
             threads.append(thread)

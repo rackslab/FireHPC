@@ -17,7 +17,6 @@ import yaml
 
 from .templates import Templater
 from .users import UsersDirectory
-from .hosts import Host, get_host
 from .providers import DEFAULT_PROVIDER, provider_class
 from .errors import FireHPCRuntimeError
 from .settings import ClusterSettings
@@ -26,6 +25,7 @@ from .environments import DeploymentEnvironment
 
 if TYPE_CHECKING:
     from racksdb import RacksDB
+    from .hosts import Host
     from .settings import RuntimeSettings
     from .os import OSDatabase
 
@@ -72,24 +72,17 @@ class EmulatedCluster:
         runtime_settings: RuntimeSettings,
         name: str,
         state: ClusterState,
+        host: Host,
         cluster_settings: Optional[ClusterSettings] = None,
-        remote: Optional[str] = None,
     ):
         self.runtime_settings = runtime_settings
         self.name = name
         self.state = state
+        self.host = host
         self.cluster_settings = cluster_settings
-        # Remote host from cluster settings has precedence over remote argument.
-        if cluster_settings is not None:
-            remote = cluster_settings.remote
-        self.remote = remote or None
         self.provider_kind = DEFAULT_PROVIDER
         self._provider = None
         self._namespace = None
-
-    @property
-    def host(self) -> Host:
-        return get_host(self.remote)
 
     @property
     def provider(self):
@@ -264,7 +257,7 @@ class EmulatedCluster:
 
         if self.host.is_remote:
             logger.info(
-                "Deploying cluster %s on remote host %s", self.name, self.remote
+                "Deploying cluster %s on remote host %s", self.name, self.host.remote
             )
 
         # Emulator mode starts every node except compute nodes, and a container

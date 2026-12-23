@@ -119,11 +119,15 @@ class RemoteHost(Host):
     """Remote host reached through SSH, with parameters from destination and user
     OpenSSH client configuration file."""
 
-    # Command to start firehpc-agent on remote hosts, set with user preferences
-    agent_command: str
-
-    def __init__(self, destination: str, ssh_config_path: t.Optional[Path] = None):
+    def __init__(
+        self,
+        destination: str,
+        agent_command: str,
+        ssh_config_path: t.Optional[Path] = None,
+    ):
         self.remote = destination
+        # Command to start firehpc-agent on this host
+        self.agent_command = agent_command
         self.destination = destination
         user, host, port = parse_destination(destination)
         if ssh_config_path is None:
