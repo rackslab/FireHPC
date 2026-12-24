@@ -657,19 +657,7 @@ class FireHPCExec:
             print(f"{name} ({remote})" if remote else name)
 
     def _execute_load(self):
-        clusters = []
-        for name in self.args.clusters:
-            state = ClusterState(self.user_state, name)
-            cluster_settings = state.load()
-            clusters.append(
-                EmulatedCluster(
-                    self.runtime_settings,
-                    name,
-                    state,
-                    self._host(cluster_settings.remote),
-                    cluster_settings,
-                )
-            )
+        clusters = [self._load_cluster(name) for name in self.args.clusters]
         load_clusters(clusters, self.args.time_off_factor)
 
     def _execute_update(self):

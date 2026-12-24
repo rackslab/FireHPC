@@ -309,6 +309,15 @@ class TestClean(unittest.TestCase):
             [(cluster.name, cluster.host.remote) for cluster in clusters],
             [("local", None), ("distant", "server")],
         )
+        # Fail when another host is explicitly requested
+        load_clusters.reset_mock()
+        with mock.patch.dict("os.environ", {REMOTE_ENV_VAR: "server"}):
+            with self.assertRaisesRegex(
+                FireHPCRuntimeError,
+                "^Cluster local is deployed on local host, not on server$",
+            ):
+                cli._execute_load()
+        load_clusters.assert_not_called()
 
     def test_clean_keeps_secrets_by_default(self):
         clean, clean_secrets = self.execute_clean([])
